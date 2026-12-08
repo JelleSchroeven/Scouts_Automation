@@ -17,8 +17,9 @@ Een PowerShell-automatisering voor de planning van scoutsactiviteiten en kampen.
 9. [Installatie](#installatie)
 10. [Gebruik](#gebruik)
 11. [Tests](#tests)
-12. [Referenties](#referenties)
-13. [Auteur](#auteur)
+12. [Voortgang](#voortgang)
+13. [Referenties](#referenties)
+14. [Auteur](#auteur)
  
 ## Probleemstelling
  
@@ -75,7 +76,7 @@ De MVP is geslaagd wanneer de volgende twaalf onderdelen werken:
  
 | Nr | Onderdeel | Omschrijving | Status |
 |---:|---|---|---|
-| 1 | Gegevensbeheer | Activiteiten, takken, materiaalartikelen (met gewicht per stuk) en voorraad inlezen en beheren. | Gepland |
+| 1 | Gegevensbeheer | Activiteiten, takken, materiaalartikelen (met gewicht per stuk) en voorraad inlezen en beheren. Zie [docs/gegevensbeheer.md](docs/gegevensbeheer.md). | Basis klaar |
 | 2 | Inbox-verwerking | Aanvraagbestanden automatisch ophalen uit een gedeelde map, valideren, verwerken en archiveren of weigeren. | Gepland |
 | 3 | Aanvragen combineren | Per artikel de hoogste aangevraagde hoeveelheid gebruiken (MAX-regel). | Gepland |
 | 4 | Voorraad controleren | Behoefte vergelijken met de voorraad en tekorten bepalen. | Gepland |
@@ -83,10 +84,10 @@ De MVP is geslaagd wanneer de volgende twaalf onderdelen werken:
 | 6 | Rapporten genereren | Gezamenlijke materiaallijst met afvinkkolom (per artikel de hoeveelheid en welke takken het nodig hebben), tekortenlijst en gewichtsrapport. | Gepland |
 | 7 | Geplande uitvoering en uitrol | Geplande taak registreren via PowerShell en een installatiescript voor meerdere toestellen. | Gepland |
 | 8 | Back-up en onderhoud | Automatische back-up van de voorraad voor elke wijziging en rotatie van oude logs en back-ups. | Gepland |
-| 9 | Dry-runmodus | Acties simuleren via `-WhatIf` (`SupportsShouldProcess`) zonder gegevens op te slaan of bestanden te verplaatsen. | Gepland |
+| 9 | Dry-runmodus | Acties simuleren via `-WhatIf` (`SupportsShouldProcess`) zonder gegevens op te slaan of bestanden te verplaatsen. | Deels (alle Gegevensbeheer-functies) |
 | 10 | Degelijke logging | Tijdstip, logniveau (INFO, WARNING, ERROR), actie, resultaat en foutdetails. Dry-runs worden duidelijk onderscheiden. Logs worden geroteerd. | Gepland |
-| 11 | Foutafhandeling en validatie | Ongeldige invoer, ontbrekende velden, onbekende artikelen en onverwachte fouten opvangen met begrijpelijke meldingen. | Gepland |
-| 12 | Tests en documentatie | Kernfunctionaliteit testen met Pester en gebruiksinstructies voorzien. | Gepland |
+| 11 | Foutafhandeling en validatie | Ongeldige invoer, ontbrekende velden, onbekende artikelen en onverwachte fouten opvangen met begrijpelijke meldingen. | Deels (Gegevensbeheer) |
+| 12 | Tests en documentatie | Kernfunctionaliteit testen met Pester en gebruiksinstructies voorzien. | Deels (Gegevensbeheer) |
  
 ### Succescriteria
  
@@ -111,23 +112,32 @@ Deze onderdelen worden pas aangepakt wanneer de volledige MVP werkt:
  
 ## Projectstructuur
  
-Geplande mappenstructuur (kan nog wijzigen tijdens de ontwikkeling):
- 
+Mappenstructuur (de mappen met een * worden later door de tool zelf aangemaakt en staan in `.gitignore`):
+
 ```
 Scouts_Automation/
-  src/            PowerShell-module met Public- en Private-functies
-  config/         instellingen (paden, capaciteit camion, drempels)
-  data/           catalogus en voorraad
-  inbox/          nieuwe aanvragen van de takken
-  archive/        verwerkte aanvragen
-  rejected/       ongeldige aanvragen met foutrapport
-  reports/        gegenereerde rapporten
-  backups/        voorraadback-ups
-  logs/           logbestanden
-  tests/          Pester-tests
-  docs/           analyse, design en gebruiksinstructies
+  src/ScoutAutomation/
+    ScoutAutomation.psd1   modulemanifest (versie, compatibiliteit, lijst van publieke functies)
+    ScoutAutomation.psm1   laadt Private/ en Public/ en de standaardconfiguratie
+    Public/                functies voor de gebruiker, één functie per bestand
+    Private/               interne hulpfuncties (opslag, lock, conversies, fouten)
+  config/                  instellingen (paden, capaciteit camion, drempels, lock-timeout)
+  data/                    takken, catalogus, voorraad en activiteiten (JSON, niet in git)
+  examples/                voorbeeld-CSV's en een script om ze in te lezen
+  tests/                   Pester-tests
+  docs/                    analyse, design en uitleg per onderdeel
+  inbox/ *                 nieuwe aanvragen van de takken
+  archive/ *               verwerkte aanvragen
+  rejected/ *              ongeldige aanvragen met foutrapport
+  reports/ *               gegenereerde rapporten
+  backups/ *               voorraadback-ups
+  logs/ *                  logbestanden
 ```
- 
+
+**Waarom Public en Private?** Enkel de functies in `Public/` worden geëxporteerd (expliciet opgesomd in het manifest) en vormen de vaste "interface" voor de gebruiker. De hulpfuncties in `Private/` zijn enkel binnen de module bereikbaar. Zo kan de interne werking (bijvoorbeeld de opslag van JSON naar SQLite) veranderen zonder dat scripts van gebruikers breken. Eén functie per bestand houdt de code overzichtelijk en maakt wijzigingen in git makkelijk te volgen.
+
+**Waarom staat `data/*.json` in `.gitignore`?** Dat zijn de echte gegevens van de scoutsgroep, die tijdens het gebruik veranderen (net als logs en back-ups). Enkel `data/.gitkeep` zit in git, zodat de map bestaat. Na een nieuwe clone maakt `Initialize-ScoutDataStore` de lege bestanden aan. Voorbeelddata staat in `examples/`.
+
 ### Gegevensformaten
  
 | Gegevens | Formaat | Reden |
@@ -137,6 +147,21 @@ Scouts_Automation/
 | Catalogus en voorraad | JSON | Centrale opslag met lock en back-up. |
  
 ## Geplande functies
+
+### Beschikbaar: Gegevensbeheer
+
+| Functie | Doel |
+|---|---|
+| `Import-ScoutConfiguration`, `Get-ScoutConfiguration` | Configuratie laden, valideren en tonen |
+| `Initialize-ScoutDataStore` | Datamap en lege gegevensbestanden aanmaken (overschrijft nooit) |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutBranch` | Takken beheren |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutItem` | Materiaalartikelen met gewicht per stuk beheren |
+| `Get-ScoutStock`, `Set-ScoutStock` | Voorraad opvragen, instellen (`-Quantity`) of aanpassen (`-Adjustment`) |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutActivity` | Activiteiten (kampen, weekends) met deelnemende takken beheren |
+
+Elke functie heeft help: `Get-Help New-ScoutItem -Full`. Alle ontwerpkeuzes staan in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
+
+### Nog te bouwen
  
 Alle functies volgen de Verb-Noun-conventie met goedgekeurde PowerShell-verbs, `[CmdletBinding()]`, parametervalidatie en comment-based help.
  
@@ -158,8 +183,8 @@ Alle functies volgen de Verb-Noun-conventie met goedgekeurde PowerShell-verbs, `
  
 ## Vereisten
  
-- Windows met PowerShell (exacte minimumversie nog te bepalen)
-- Pester-module voor de tests
+- Windows PowerShell 5.1 of PowerShell 7 (de module is getest in beide)
+- Pester 5 of hoger voor de tests (Windows PowerShell bevat standaard Pester 3.4, die volstaat niet)
 - Toegang tot een gedeelde map (SMB-share of gesynchroniseerde cloudmap) voor de inbox en de voorraad
  
 ## Installatie
@@ -183,6 +208,29 @@ Wouters,Schild,6
 Wouters,Tent 6p,4
 ```
  
+### Gegevens beheren (voor de beheerder)
+
+Zet het pad tussen aanhalingstekens, want het bevat spaties:
+
+```powershell
+cd "C:\pad\naar\Scouts_Automation"
+Import-Module .\src\ScoutAutomation\ScoutAutomation.psd1
+
+# Opslag aanmaken en voorbeeldgegevens inlezen (eerst kijken met -WhatIf)
+.\examples\Initialize-ExampleData.ps1 -WhatIf
+.\examples\Initialize-ExampleData.ps1
+
+# Of zelf gegevens inlezen uit Excel (Belgische Excel bewaart CSV met ';')
+Import-Csv .\examples\takken.csv -Delimiter ';' | New-ScoutBranch
+Import-Csv .\examples\catalogus.csv -Delimiter ';' | New-ScoutItem
+Import-Csv .\examples\voorraad.csv -Delimiter ';' | Set-ScoutStock
+
+# Dagelijks gebruik
+New-ScoutActivity -Name 'Zomerkamp 2027' -StartDate 2027-07-21 -EndDate 2027-07-31 -Branch 'Wouters', 'Jonggivers'
+Set-ScoutStock -ItemName 'Tent 6p' -Adjustment -1 -PassThru
+Get-ScoutStock -IncludeMissing | Where-Object Quantity -eq 0
+```
+
 ### Verwerking starten (voor de beheerder)
  
 ```powershell
@@ -195,11 +243,32 @@ Invoke-ScoutWorkflow
  
 ## Tests
  
-Geplande testscenario's: MAX-regel (6 en 4 geeft 6), voorraadtekorten, gewicht onder, op en boven de limiet, ongeldige aanvragen, een lege inbox, de dry-run (geen bestanden verplaatst en geen voorraad gewijzigd) en logrotatie.
- 
+De tests gebruiken Pester 5 en werken in een tijdelijke map (`TestDrive`), zodat de echte gegevens in `data/` nooit aangeraakt worden.
+
 ```powershell
-Invoke-Pester -Path .\tests
+# Eenmalig: Pester 5 installeren (nodig in Windows PowerShell 5.1)
+Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
+
+# Tests uitvoeren (in pwsh of powershell)
+Import-Module Pester -MinimumVersion 5.0
+Invoke-Pester -Path .\tests -Output Detailed
+
+# Statische codecontrole
+Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
 ```
+
+## Voortgang
+
+### 8 december 2026: basis Gegevensbeheer (MVP 1)
+
+- Module `ScoutAutomation` opgezet met manifest, `Public/` en `Private/`, volgens de *Strongly Encouraged Development Guidelines* van Microsoft: goedgekeurde werkwoorden, enkelvoudige namen met prefix `Scout`, `[CmdletBinding()]`, `SupportsShouldProcess` (`-WhatIf`, `-Confirm`), parametervalidatie, pipeline-ondersteuning, `-PassThru`, foutmeldingen met vaste foutcodes en comment-based help.
+- Beheer van takken, materiaalartikelen (met gewicht), voorraad en activiteiten, met controles op samenhang (geen voorraad voor een onbekend artikel, geen tak verwijderen die nog aan een activiteit gekoppeld is).
+- Opslag in JSON met een lockbestand tegen gelijktijdig schrijven, een versiecontrole zodat wijzigingen van een andere leider niet stil overschreven worden, en atomisch schrijven (eerst een tijdelijk bestand, dan in één stap vervangen).
+- Configuratie in `config/ScoutAutomation.config.json`, relatieve paden worden omgezet naar volledige paden.
+- Voorbeeld-CSV's en `examples/Initialize-ExampleData.ps1` om snel gegevens in te laden.
+- 89 Pester-tests, getest in PowerShell 7 en Windows PowerShell 5.1. PSScriptAnalyzer geeft geen meldingen.
+- `data/*.json` uit versiebeheer gehaald (`.gitignore`), `data/.gitkeep` toegevoegd.
+- Uitleg van alle keuzes in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
  
 ## Referenties
  
@@ -207,10 +276,14 @@ Externe bronnen (geraadpleegd op: in te vullen voor indiening):
  
 - Microsoft. *Register-ScheduledTask*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/register-scheduledtask
 - Microsoft. *Everything you wanted to know about ShouldProcess*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/scripting/learn/deep-dives/everything-about-shouldprocess
+- Microsoft. *Strongly Encouraged Development Guidelines*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/scripting/developer/cmdlet/strongly-encouraged-development-guidelines
+- Microsoft. *about_Functions_Advanced_Parameters*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_functions_advanced_parameters
+- Microsoft. *about_Comment_Based_Help*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_comment_based_help
 - Microsoft. *Approved verbs for PowerShell commands*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/scripting/developer/cmdlet/approved-verbs-for-windows-powershell-commands
 - Microsoft. *ConvertFrom-Json*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-json
 - Microsoft. *Import-Csv*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/import-csv
 - Pester. *Quick Start*. https://pester.dev/docs/quick-start
+- PowerShell. *PSScriptAnalyzer*. https://github.com/PowerShell/PSScriptAnalyzer
 - PoshCode. *The PowerShell Best Practices and Style Guide*. https://poshcode.gitbook.io/powershell-practice-and-style
 - SQLite. *Appropriate Uses For SQLite*. https://www.sqlite.org/whentouse.html
 - Discord. *Webhook resource*. Discord Developer Documentation. https://discord.com/developers/docs/resources/webhook

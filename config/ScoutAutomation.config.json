@@ -1,0 +1,18 @@
+{
+    "Paths": {
+        "Data": "../data",
+        "Inbox": "../inbox",
+        "Archive": "../archive",
+        "Rejected": "../rejected",
+        "Reports": "../reports",
+        "Backups": "../backups",
+        "Logs": "../logs"
+    },
+    "Truck": {
+        "MaxLoadKg": 3500,
+        "WarningThresholdPercent": 90
+    },
+    "Storage": {
+        "LockTimeoutSeconds": 10
+    }
+}
