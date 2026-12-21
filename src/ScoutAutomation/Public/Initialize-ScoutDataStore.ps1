@@ -5,6 +5,9 @@
     .DESCRIPTION
         Zet de opslag klaar voor een nieuwe installatie: de datamap uit de configuratie
         en een leeg JSON-bestand voor takken, catalogus, voorraad en activiteiten.
+        Staan Paths.Inbox, Paths.Archive (verwerkte aanvragen) en Paths.Rejected
+        (quarantaine) in de configuratie, dan worden ook die mappen aangemaakt. In
+        productie staan ze op de gedeelde SMB-share.
         Bestaande bestanden worden nooit overschreven, dus de opdracht is veilig om
         meerdere keren uit te voeren.
     .EXAMPLE
@@ -57,6 +60,24 @@
             catch {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'DataFileCreateFailed' -Category WriteError `
                             -TargetObject $filePath -Exception $_.Exception -Message "Kan '$filePath' niet aanmaken: $($_.Exception.Message)"))
+            }
+        }
+    }
+
+    # Mappen voor de aanvragen: inbox, verwerkt (Archive) en quarantaine (Rejected).
+    foreach ($folderKey in 'Inbox', 'Archive', 'Rejected') {
+        $folderPath = Get-ScoutPropertyValue -InputObject $config.Paths -Name $folderKey
+        if (-not $folderPath -or (Test-Path -LiteralPath $folderPath -PathType Container)) {
+            continue
+        }
+        if ($PSCmdlet.ShouldProcess($folderPath, "Map aanmaken ($folderKey)")) {
+            try {
+                $null = New-Item -Path $folderPath -ItemType Directory -Force -ErrorAction Stop -WhatIf:$false -Confirm:$false
+                Write-Verbose "'$folderPath' aangemaakt."
+            }
+            catch {
+                $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'FolderCreateFailed' -Category WriteError `
+                            -TargetObject $folderPath -Exception $_.Exception -Message "Kan de map '$folderPath' niet aanmaken: $($_.Exception.Message)"))
             }
         }
     }

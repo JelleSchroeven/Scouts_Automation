@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'ScoutAutomation.psm1'
-    ModuleVersion        = '0.1.0'
+    ModuleVersion        = '0.2.0'
     GUID                 = '12aea58a-182f-4bd3-a1f4-aa714290bd8d'
     Author               = 'Jelle Schroeven'
     CompanyName          = 'Erasmushogeschool Brussel'
@@ -39,6 +39,10 @@
         'New-ScoutActivity'
         'Set-ScoutActivity'
         'Remove-ScoutActivity'
+
+        # Materiaalaanvragen van de takken
+        'Import-ScoutRequest'
+        'Receive-ScoutRequest'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()

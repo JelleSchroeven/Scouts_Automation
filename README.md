@@ -77,7 +77,7 @@ De MVP is geslaagd wanneer de volgende twaalf onderdelen werken:
 | Nr | Onderdeel | Omschrijving | Status |
 |---:|---|---|---|
 | 1 | Gegevensbeheer | Activiteiten, takken, materiaalartikelen (met gewicht per stuk) en voorraad inlezen en beheren. Zie [docs/gegevensbeheer.md](docs/gegevensbeheer.md). | Basis klaar |
-| 2 | Inbox-verwerking | Aanvraagbestanden automatisch ophalen uit een gedeelde map, valideren, verwerken en archiveren of weigeren. | Gepland |
+| 2 | Inbox-verwerking | Aanvraagbestanden automatisch ophalen uit een gedeelde map, valideren, verwerken en archiveren of weigeren. | Klaar (automatisch starten via de geplande taak volgt in onderdeel 7) |
 | 3 | Aanvragen combineren | Per artikel de hoogste aangevraagde hoeveelheid gebruiken (MAX-regel). | Gepland |
 | 4 | Voorraad controleren | Behoefte vergelijken met de voorraad en tekorten bepalen. | Gepland |
 | 5 | Gewichtscontrole | Totaalgewicht berekenen en vergelijken met de maximale laadcapaciteit uit de configuratie, met waarschuwing bij overschrijding. | Gepland |
@@ -127,8 +127,8 @@ Scouts_Automation/
   tests/                   Pester-tests
   docs/                    analyse, design en uitleg per onderdeel
   inbox/ *                 nieuwe aanvragen van de takken
-  archive/ *               verwerkte aanvragen
-  rejected/ *              ongeldige aanvragen met foutrapport
+  archive/ *               verwerkte aanvragen (Paths.Archive, "verwerkt")
+  rejected/ *              quarantaine: ongeldige aanvragen met redenbestand (Paths.Rejected)
   reports/ *               gegenereerde rapporten
   backups/ *               voorraadback-ups
   logs/ *                  logbestanden
@@ -159,6 +159,15 @@ Scouts_Automation/
 | `Get-ScoutStock`, `Set-ScoutStock` | Voorraad opvragen, instellen (`-Quantity`) of aanpassen (`-Adjustment`) |
 | `Get-`, `New-`, `Set-`, `Remove-ScoutActivity` | Activiteiten (kampen, weekends) met deelnemende takken beheren |
 
+### Beschikbaar: Aanvragen inlezen
+
+| Functie | Doel |
+|---|---|
+| `Import-ScoutRequest` | Aanvraagbestanden (CSV) per tak inlezen en controleren tegen takken, catalogus en activiteiten, zonder iets te verplaatsen |
+| `Receive-ScoutRequest` | De inbox verwerken: geldige aanvragen naar `archive/`, ongeldige naar quarantaine (`rejected/`) met een redenbestand, met `-WhatIf` |
+
+`Initialize-ScoutDataStore` maakt naast de datamap ook `inbox/`, `archive/` en `rejected/` aan als ze in de configuratie staan. In productie wijzen die paden naar de gedeelde SMB-share, bijvoorbeeld `\\server\scouts\inbox`.
+
 Elke functie heeft help: `Get-Help New-ScoutItem -Full`. Alle ontwerpkeuzes staan in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
 ### Nog te bouwen
@@ -167,8 +176,6 @@ Alle functies volgen de Verb-Noun-conventie met goedgekeurde PowerShell-verbs, `
  
 | Functie | Doel |
 |---|---|
-| `Import-MaterialRequest` | Aanvraagbestand inlezen |
-| `Test-MaterialRequest` | Aanvraag valideren (kolommen, getallen, bekende artikelen) |
 | `Merge-MaterialRequests` | Aanvragen combineren volgens de MAX-regel |
 | `Test-MaterialAvailability` | Behoefte vergelijken met de voorraad |
 | `Test-LoadWeight` | Totaalgewicht controleren tegen de laadcapaciteit |
@@ -200,12 +207,33 @@ cd Scouts_Automation
  
 ### Aanvraag indienen (voor de takken)
  
-Plaats een CSV-bestand in de map `inbox/`. Het definitieve formaat volgt; een voorlopig voorbeeld:
- 
+Elke tak plaatst één CSV-bestand met zijn materiaallijst in de map `inbox/`. Het bestand kan gewoon in Excel gemaakt worden: `;` en `,` als scheidingsteken en "CSV UTF-8" of gewone CSV worden allemaal herkend.
+
 ```csv
-Tak,Artikel,Aantal
-Wouters,Schild,6
-Wouters,Tent 6p,4
+Tak;Artikel;Aantal;Activiteit
+Wouters;Schild;6;Zomerkamp 2027
+Wouters;Tent 6p;4;Zomerkamp 2027
+```
+
+- `Artikel` en `Aantal` zijn verplicht. `Tak` en `Activiteit` zijn optioneel: zonder kolom `Tak` haalt de tool de tak uit de bestandsnaam (`Wouters.csv`, `wouters_zomerkamp.csv`).
+- Eén bestand per tak. Elk artikel staat er maar één keer in en moet in de catalogus bestaan.
+- Het aantal is een geheel getal van 1 tot 100000.
+- Voorbeelden staan in `examples/aanvragen/` (drie geldige, waarvan één zonder kolom `Tak`, en één met fouten).
+
+```powershell
+# Alle aanvragen uit de inbox inlezen
+Import-ScoutRequest
+
+# Ingelezen artikelen per tak tonen
+Import-ScoutRequest | Select-Object -ExpandProperty Lines | Format-Table Branch, ItemName, Quantity
+
+# Geweigerde bestanden en de reden tonen, zonder iets te verplaatsen
+Import-ScoutRequest -ErrorVariable fouten -ErrorAction SilentlyContinue | Out-Null
+$fouten | ForEach-Object { $_.Exception.Message }
+
+# Inbox verwerken: eerst kijken, dan echt
+Receive-ScoutRequest -WhatIf
+Receive-ScoutRequest | Format-Table FileName, Status, Branch, Reason
 ```
  
 ### Gegevens beheren (voor de beheerder)
@@ -259,6 +287,8 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 
 ## Voortgang
 
+Een overzicht per versie staat in [CHANGELOG.md](CHANGELOG.md).
+
 ### 8 december 2026: basis Gegevensbeheer (MVP 1)
 
 - Module `ScoutAutomation` opgezet met manifest, `Public/` en `Private/`, volgens de *Strongly Encouraged Development Guidelines* van Microsoft: goedgekeurde werkwoorden, enkelvoudige namen met prefix `Scout`, `[CmdletBinding()]`, `SupportsShouldProcess` (`-WhatIf`, `-Confirm`), parametervalidatie, pipeline-ondersteuning, `-PassThru`, foutmeldingen met vaste foutcodes en comment-based help.
@@ -269,6 +299,27 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 - 89 Pester-tests, getest in PowerShell 7 en Windows PowerShell 5.1. PSScriptAnalyzer geeft geen meldingen.
 - `data/*.json` uit versiebeheer gehaald (`.gitignore`), `data/.gitkeep` toegevoegd.
 - Uitleg van alle keuzes in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
+
+### 20 december 2026: aanvragen per tak inlezen (begin MVP 2)
+
+- Nieuwe functie `Import-ScoutRequest`: leest de CSV-aanvragen van de takken uit de inbox (`Paths.Inbox` uit de configuratie), een map of één bestand, ook via de pipeline (`Get-ChildItem | Import-ScoutRequest`).
+- Herkent zelf het scheidingsteken (`;` of `,`) en de codering (UTF-8 met of zonder BOM, of Windows-1252), zodat een bestand rechtstreeks uit Excel werkt.
+- Controleert elk bestand tegen de bestaande gegevens: verplichte kolommen, één bestaande tak per bestand, bestaande artikelen zonder dubbels, gehele aantallen van 1 tot 100000, en (optioneel) een bestaande activiteit waaraan de tak deelneemt.
+- Alle problemen van een bestand komen in één foutmelding met regelnummers (foutcode `RequestInvalid`). Een fout bestand houdt de andere niet tegen. De fout bevat het pad, zodat de volgende stap het naar `rejected/` kan verplaatsen.
+- De functie leest enkel en verplaatst nog niets. Archiveren en weigeren komen in de volgende stap (`Invoke-ScoutWorkflow`).
+- Voorbeeldaanvragen in `examples/aanvragen/`.
+- 37 nieuwe Pester-tests, in totaal 126, geslaagd in PowerShell 7 en Windows PowerShell 5.1.
+
+### 20 december 2026: inbox verwerken, verwerkt en quarantaine (MVP 2 afgerond)
+
+- Nieuwe functie `Receive-ScoutRequest`: haalt alle CSV-bestanden uit de inbox, controleert ze en verplaatst ze. Geldige aanvragen gaan naar `archive/` (verwerkt), ongeldige naar `rejected/` (quarantaine) met een bestand `<naam>.reden.txt` dat in gewone taal zegt wat er aangepast moet worden.
+- Verplaatste bestanden krijgen datum en uur vooraan in de naam (`20261221-093000_wouters.csv`), zodat een nieuwe aanvraag van dezelfde tak nooit een oudere overschrijft.
+- Ondersteunt `-WhatIf` en `-Confirm` (`SupportsShouldProcess`): met `-WhatIf` wordt niets verplaatst of aangemaakt.
+- Robuust: een bestand dat nog open staat in Excel blijft in de inbox voor de volgende keer, en als de gedeelde map niet bereikbaar is, stopt de functie met een duidelijke fout in plaats van half te verwerken.
+- Per bestand komt er een resultaat terug (`Status` Processed of Rejected, `Reason`, `Request`), zodat de volgende stap (MAX-regel) enkel de geldige aanvragen gebruikt.
+- `Initialize-ScoutDataStore` maakt nu ook de mappen inbox, archief en quarantaine aan.
+- `Import-ScoutRequest` haalt de tak uit de bestandsnaam als de kolom `Tak` ontbreekt (`Wouters.csv`).
+- 23 nieuwe Pester-tests, in totaal 149, geslaagd in PowerShell 7 en Windows PowerShell 5.1. PSScriptAnalyzer geeft geen meldingen.
  
 ## Referenties
  
@@ -282,6 +333,7 @@ Externe bronnen (geraadpleegd op: in te vullen voor indiening):
 - Microsoft. *Approved verbs for PowerShell commands*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/scripting/developer/cmdlet/approved-verbs-for-windows-powershell-commands
 - Microsoft. *ConvertFrom-Json*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-json
 - Microsoft. *Import-Csv*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/import-csv
+- Microsoft. *ConvertFrom-Csv*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-csv
 - Pester. *Quick Start*. https://pester.dev/docs/quick-start
 - PowerShell. *PSScriptAnalyzer*. https://github.com/PowerShell/PSScriptAnalyzer
 - PoshCode. *The PowerShell Best Practices and Style Guide*. https://poshcode.gitbook.io/powershell-practice-and-style

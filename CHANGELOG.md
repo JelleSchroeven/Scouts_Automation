@@ -1,0 +1,43 @@
+# Changelog
+
+Alle belangrijke wijzigingen aan de module `ScoutAutomation` staan in dit bestand, de nieuwste bovenaan.
+De opbouw volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en de versienummers volgen [Semantic Versioning](https://semver.org/lang/nl/). Het versienummer staat ook in het modulemanifest (`src/ScoutAutomation/ScoutAutomation.psd1`).
+
+## [0.2.0] - 2026-12-20
+
+Onderdeel 2 van de MVP: materiaalaanvragen van de takken binnenhalen via de inbox (blok B1 van de planning).
+
+### Toegevoegd
+
+- `Import-ScoutRequest`: leest de CSV-aanvragen van de takken in uit de inbox (`Paths.Inbox`), een map of één bestand, ook via de pipeline. Leest enkel, verplaatst niets.
+- Herkenning van het scheidingsteken (`;` of `,`) en de codering (UTF-8 met of zonder BOM, Windows-1252), zodat een CSV rechtstreeks uit Excel werkt.
+- Controle van elke aanvraag tegen de bestaande gegevens: verplichte kolommen, één bestaande tak per bestand, artikelen uit de catalogus zonder dubbels, gehele aantallen van 1 tot 100000 en een optionele activiteit waaraan de tak deelneemt. Alle problemen van een bestand komen samen in één melding met regelnummers.
+- De tak wordt uit de bestandsnaam gehaald (`Wouters.csv`, `wouters_zomerkamp.csv`) als de kolom `Tak` ontbreekt.
+- `Receive-ScoutRequest`: verwerkt de inbox. Geldige aanvragen gaan naar de map met verwerkte aanvragen (`Paths.Archive`), ongeldige naar quarantaine (`Paths.Rejected`) met een bestand `<naam>.reden.txt`. Ondersteunt `-WhatIf` en `-Confirm`.
+- Verplaatste bestanden krijgen datum en uur vooraan in hun naam, zodat een nieuwe aanvraag nooit een oudere overschrijft.
+- Voorbeeldaanvragen in `examples/aanvragen/` (drie geldige en één met fouten).
+- 60 Pester-tests voor het inlezen en verwerken van aanvragen (149 in totaal), geslaagd in PowerShell 7 en Windows PowerShell 5.1.
+
+### Gewijzigd
+
+- `Initialize-ScoutDataStore` maakt nu ook de mappen voor inbox, verwerkte aanvragen en quarantaine aan als ze in de configuratie staan.
+- De richtlijnentest controleert nu ook dat `Receive-*`-functies `-WhatIf` ondersteunen.
+
+### Veiligheid en robuustheid
+
+- Een aanvraag die nog open staat (bijvoorbeeld in Excel) blijft in de inbox en wordt bij de volgende verwerking opnieuw geprobeerd.
+- Is de inbox, het archief of de quarantainemap niet bereikbaar, dan stopt `Receive-ScoutRequest` met een duidelijke fout in plaats van half te verwerken.
+
+## [0.1.0] - 2026-12-08
+
+Onderdeel 1 van de MVP: gegevensbeheer.
+
+### Toegevoegd
+
+- Module `ScoutAutomation` met manifest, `Public/` en `Private/`, één functie per bestand.
+- Configuratie in JSON (`Import-ScoutConfiguration`, `Get-ScoutConfiguration`), relatieve paden worden volledige paden.
+- `Initialize-ScoutDataStore` om de datamap en lege gegevensbestanden aan te maken.
+- Beheer van takken, materiaalartikelen (met gewicht), voorraad en activiteiten (`Get-`, `New-`, `Set-`, `Remove-`).
+- Opslag in JSON met een lockbestand, versiecontrole en atomisch schrijven.
+- Voorbeeld-CSV's en `examples/Initialize-ExampleData.ps1`.
+- 89 Pester-tests, geslaagd in PowerShell 7 en Windows PowerShell 5.1.
