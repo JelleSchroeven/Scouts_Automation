@@ -94,18 +94,18 @@
                 }
                 # compare $line.Quantity with $merged[$key].Quantity:
                 # higher -> new maximum: set Quantity, Clear() the branches, Add() this branch
-                    if ($line.Quantity -gt $current.Quantity) {
-                        $current.Quantity = $line.Quantity
-                        $current.Branches.Clear()
-                        $current.Branches.Add($line.Branch)
-                    }
+                if ($line.Quantity -gt $current.Quantity) {
+                    $current.Quantity = $line.Quantity
+                    $current.Branches.Clear()
+                    $current.Branches.Add($line.Branch)
+                }
 
                 # equal  -> tie: Add() this branch (only if it is not in the list yet)
-                    elseif ($line.Quantity -eq $current.Quantity) {
-                        if (-not $current.Branches.Contains($line.Branch)) {
-                            $current.Branches.Add($line.Branch)
-                        }
+                elseif ($line.Quantity -eq $current.Quantity) {
+                    if (-not $current.Branches.Contains($line.Branch)) {
+                        $current.Branches.Add($line.Branch)
                     }
+                }
             }
         }
     }

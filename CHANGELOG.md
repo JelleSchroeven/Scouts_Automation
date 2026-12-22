@@ -14,11 +14,12 @@ Part 3 of the MVP: combining the branches' requests using the MAX rule (block B2
 - Each result (`ScoutAutomation.MergedRequestLine`) has `Activity`, `ItemName`, `Quantity` and `MaxBranch`, the branch that asked for the highest quantity. Results are sorted by activity and item.
 - On a tie between different branches, all of them are listed in `MaxBranch` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
-- Pester test for overlapping requests (153 tests in total), passing in PowerShell 7 and Windows PowerShell 5.1.
+- 5 Pester tests for `Merge-ScoutRequest` (157 tests in total): overlap, a single branch, an empty inbox, a tie and separate activities. They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 ### Changed
 
 - The module manifest's description and comments are now in English.
+- README: MVP part 3 marked as done, `Merge-ScoutRequest` added to the available functions (replacing the planned name `Merge-MaterialRequests`), with usage examples, an overview of the test files, and a progress entry.
 
 ## [0.2.0] - 2026-12-20
 

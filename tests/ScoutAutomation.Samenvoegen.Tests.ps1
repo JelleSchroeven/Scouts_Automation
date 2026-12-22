@@ -72,4 +72,57 @@ Describe 'Merge-ScoutRequest: MAX rule' {
         $result[0].Quantity | Should -Be 6 -Because 'the MAX rule takes the highest quantity, not the sum (10)'
         $result[0].MaxBranch | Should -Be @('Wouters')
     }
+
+    It 'returns every item of a single branch unchanged, sorted by item, without warnings' {
+        $wouters = New-TestRequest -Branch 'Wouters' -Line @{ 'Tent 6p' = 2; 'Schild' = 6 }
+
+        $result = @($wouters | Merge-ScoutRequest -WarningVariable warnings)
+
+        $result.Count | Should -Be 2
+        $result[0].ItemName | Should -Be 'Schild'
+        $result[0].Quantity | Should -Be 6
+        $result[0].MaxBranch | Should -Be @('Wouters')
+        $result[1].ItemName | Should -Be 'Tent 6p'
+        $result[1].Quantity | Should -Be 2
+        $result[1].MaxBranch | Should -Be @('Wouters')
+        $warnings.Count | Should -Be 0 -Because 'one branch can never tie with itself'
+    }
+
+    It 'returns nothing and no error for an empty inbox' {
+        $fromPipeline = @(@() | Merge-ScoutRequest -ErrorVariable pipelineErrors)
+        $fromParameter = @(Merge-ScoutRequest -Request @() -ErrorVariable parameterErrors)
+
+        $fromPipeline.Count | Should -Be 0
+        $fromParameter.Count | Should -Be 0
+        $pipelineErrors.Count | Should -Be 0
+        $parameterErrors.Count | Should -Be 0
+    }
+
+    It 'lists all tied branches alphabetically and warns once on a tie' {
+        $wouters = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 }
+        $jonggivers = New-TestRequest -Branch 'Jonggivers' -Line @{ 'Schild' = 6 }
+
+        $result = @($wouters, $jonggivers | Merge-ScoutRequest -WarningVariable warnings -WarningAction SilentlyContinue)
+
+        $result.Count | Should -Be 1
+        $result[0].Quantity | Should -Be 6
+        $result[0].MaxBranch | Should -Be @('Jonggivers', 'Wouters') -Because 'tied branches are sorted, whatever the order of the files'
+        $warnings.Count | Should -Be 1
+        $warnings[0].Message | Should -Match 'Jonggivers, Wouters'
+    }
+
+    It 'applies the MAX rule per activity, so each activity starts from zero' {
+        $camp = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 } -Activity 'Zomerkamp 2027'
+        $weekend = New-TestRequest -Branch 'Jonggivers' -Line @{ 'Schild' = 9 } -Activity 'Weekend maart'
+
+        $result = @($camp, $weekend | Merge-ScoutRequest)
+
+        $result.Count | Should -Be 2 -Because 'the same item in two activities gives two results'
+        $result[0].Activity | Should -Be 'Weekend maart'
+        $result[0].Quantity | Should -Be 9
+        $result[0].MaxBranch | Should -Be @('Jonggivers')
+        $result[1].Activity | Should -Be 'Zomerkamp 2027'
+        $result[1].Quantity | Should -Be 6 -Because 'the 9 shields of the weekend do not count for the camp'
+        $result[1].MaxBranch | Should -Be @('Wouters')
+    }
 }
