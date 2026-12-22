@@ -39,7 +39,7 @@ Een PowerShell-module die dit proces als infrastructuurautomatisering aanpakt. P
 Belangrijkste onderdelen:
  
 - **Gedeelde inbox:** elke tak plaatst een aanvraagbestand (CSV) in een gedeelde map. De tool haalt die bestanden automatisch op, valideert ze en verwerkt ze in bulk. Verwerkte bestanden gaan naar `archive/`, foutieve naar `rejected/` met een duidelijke foutmelding.
-- **MAX-regel:** omdat materiaal tussen takken gedeeld wordt, gebruikt de tool per artikel de hoogste aangevraagde hoeveelheid. Voorbeeld: 6 schilden voor de Wouters en 4 voor de Jonggivers geeft een gezamenlijke behoefte van 6 schilden.
+- **Highest-request rule:** omdat materiaal tussen takken gedeeld wordt, gebruikt de tool per artikel de hoogste aangevraagde hoeveelheid. Voorbeeld: 6 schilden voor de Wouters en 4 voor de Jonggivers geeft een gezamenlijke behoefte van 6 schilden.
 - **Voorraadcontrole:** de voorraad staat centraal (JSON) en wordt beschermd met een lockmechanisme en een automatische back-up voor elke wijziging.
 - **Gewichtscontrole:** elk artikel heeft een gewicht. De tool berekent het totaalgewicht van de lading en vergelijkt dit met de maximale laadcapaciteit van de camion uit de configuratie. Boven 90 procent volgt een waarschuwing, boven 100 procent de status TE ZWAAR.
 - **Rapporten:** één gezamenlijke materiaallijst met afvinkkolom, een tekortenlijst (boodschappen) en een gewichtsrapport.
@@ -58,7 +58,7 @@ Geplande taak start Invoke-ScoutWorkflow
 Inlezen en valideren  --(fout)-->  rejected/ + foutrapport
         |
         v
-Aanvragen combineren (MAX-regel)
+Aanvragen combineren (highest-request rule)
         |
         v
 Voorraad controleren  -->  tekortenlijst
@@ -78,7 +78,7 @@ De MVP is geslaagd wanneer de volgende twaalf onderdelen werken:
 |---:|---|---|---|
 | 1 | Gegevensbeheer | Activiteiten, takken, materiaalartikelen (met gewicht per stuk) en voorraad inlezen en beheren. Zie [docs/gegevensbeheer.md](docs/gegevensbeheer.md). | Basis klaar |
 | 2 | Inbox-verwerking | Aanvraagbestanden automatisch ophalen uit een gedeelde map, valideren, verwerken en archiveren of weigeren. | Klaar (automatisch starten via de geplande taak volgt in onderdeel 7) |
-| 3 | Aanvragen combineren | Per artikel de hoogste aangevraagde hoeveelheid gebruiken (MAX-regel). | Done: `Merge-ScoutRequest`, per activity |
+| 3 | Aanvragen combineren | Per artikel de hoogste aangevraagde hoeveelheid gebruiken (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
 | 4 | Voorraad controleren | Behoefte vergelijken met de voorraad en tekorten bepalen. | Gepland |
 | 5 | Gewichtscontrole | Totaalgewicht berekenen en vergelijken met de maximale laadcapaciteit uit de configuratie, met waarschuwing bij overschrijding. | Gepland |
 | 6 | Rapporten genereren | Gezamenlijke materiaallijst met afvinkkolom (per artikel de hoeveelheid en welke takken het nodig hebben), tekortenlijst en gewichtsrapport. | Gepland |
@@ -92,7 +92,7 @@ De MVP is geslaagd wanneer de volgende twaalf onderdelen werken:
 ### Succescriteria
  
 - Aanvraagbestanden van meerdere takken worden automatisch uit de inbox opgehaald, gevalideerd en gearchiveerd of geweigerd.
-- Aanvragen worden volgens de MAX-regel gecombineerd.
+- Aanvragen worden volgens de highest-request rule gecombineerd.
 - Voorraad, tekorten en totaalgewicht worden correct berekend, met een waarschuwing bij een te zware lading.
 - De verwerking draait automatisch via een geplande taak en kan met één script op een tweede toestel geïnstalleerd worden.
 - Een dry-run toont wat er zou gebeuren zonder iets te wijzigen.
@@ -172,7 +172,7 @@ Scouts_Automation/
 
 | Function | Purpose |
 |---|---|
-| `Merge-ScoutRequest` | Combine the branches' requests using the MAX rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`MaxBranch`). Warns on a tie between different branches. |
+| `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`). Warns on a tie between different branches. |
 
 Elke functie heeft help: `Get-Help New-ScoutItem -Full`. Alle ontwerpkeuzes staan in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
@@ -241,13 +241,13 @@ Receive-ScoutRequest -WhatIf
 Receive-ScoutRequest | Format-Table FileName, Status, Branch, Reason
 ```
 
-#### Combining requests (MAX rule)
+#### Combining requests (highest-request rule)
 
 Material is shared between branches, so the requests are not added up: per activity and item the highest requested quantity applies. Wouters 6 and Jonggivers 4 shields for the same camp give 6 shields. Every activity starts from zero, so a weekend request never counts for the camp.
 
 ```powershell
 # Combined need per activity and item, straight from the inbox
-Import-ScoutRequest | Merge-ScoutRequest | Format-Table Activity, ItemName, Quantity, MaxBranch
+Import-ScoutRequest | Merge-ScoutRequest | Format-Table Activity, ItemName, Quantity, HighestRequestBy
 
 # Process the inbox and combine only the valid requests (rejected files are skipped)
 Receive-ScoutRequest | Merge-ScoutRequest
@@ -310,9 +310,9 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Gegevensbeheer.Tests.ps1` | Configuration, data store, branches, items, stock, activities, locking, and the PowerShell guidelines for every public function |
 | `ScoutAutomation.Aanvragen.Tests.ps1` | Reading and validating request CSVs (`Import-ScoutRequest`) |
 | `ScoutAutomation.Inbox.Tests.ps1` | Processing the inbox into archive and quarantine (`Receive-ScoutRequest`) |
-| `ScoutAutomation.Samenvoegen.Tests.ps1` | The MAX rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, and separate activities |
+| `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, and separate activities |
 
-The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the MAX rule and not at the import.
+The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
 
 ## Voortgang
 
@@ -345,16 +345,16 @@ Een overzicht per versie staat in [CHANGELOG.md](CHANGELOG.md).
 - Verplaatste bestanden krijgen datum en uur vooraan in de naam (`20261221-093000_wouters.csv`), zodat een nieuwe aanvraag van dezelfde tak nooit een oudere overschrijft.
 - Ondersteunt `-WhatIf` en `-Confirm` (`SupportsShouldProcess`): met `-WhatIf` wordt niets verplaatst of aangemaakt.
 - Robuust: een bestand dat nog open staat in Excel blijft in de inbox voor de volgende keer, en als de gedeelde map niet bereikbaar is, stopt de functie met een duidelijke fout in plaats van half te verwerken.
-- Per bestand komt er een resultaat terug (`Status` Processed of Rejected, `Reason`, `Request`), zodat de volgende stap (MAX-regel) enkel de geldige aanvragen gebruikt.
+- Per bestand komt er een resultaat terug (`Status` Processed of Rejected, `Reason`, `Request`), zodat de volgende stap (highest-request rule) enkel de geldige aanvragen gebruikt.
 - `Initialize-ScoutDataStore` maakt nu ook de mappen inbox, archief en quarantaine aan.
 - `Import-ScoutRequest` haalt de tak uit de bestandsnaam als de kolom `Tak` ontbreekt (`Wouters.csv`).
 - 23 nieuwe Pester-tests, in totaal 149, geslaagd in PowerShell 7 en Windows PowerShell 5.1. PSScriptAnalyzer geeft geen meldingen.
 
-### 22 December 2026: combining requests with the MAX rule (MVP 3)
+### 22 December 2026: combining requests with the highest-request rule (MVP 3)
 
-- New function `Merge-ScoutRequest`: per activity and item it returns the highest requested quantity (`Quantity`) and the branch that asked for it (`MaxBranch`), instead of the sum. Results are sorted by activity and item.
+- New function `Merge-ScoutRequest`: per activity and item it returns the highest requested quantity (`Quantity`) and the branch that asked for it (`HighestRequestBy`), instead of the sum. Results are sorted by activity and item.
 - Per activity: every activity starts from zero, so the same item in two activities gives two separate results. Requests without an activity form a group of their own.
-- On a tie between different branches, all of them are listed in `MaxBranch` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
+- On a tie between different branches, all of them are listed in `HighestRequestBy` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
 - 5 new Pester tests (overlap, single branch, empty inbox, tie, separate activities), 157 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  

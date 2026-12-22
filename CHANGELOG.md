@@ -5,14 +5,14 @@ De opbouw volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en de v
 
 ## [Unreleased]
 
-Part 3 of the MVP: combining the branches' requests using the MAX rule (block B2 of the planning).
+Part 3 of the MVP: combining the branches' requests using the highest-request rule (block B2 of the planning).
 
 ### Added
 
-- `Merge-ScoutRequest`: combines requests using the MAX rule. Material is shared between branches, so for each item the highest requested quantity applies instead of the sum (Wouters 6 and Jonggivers 4 shields give 6 shields).
-- The MAX rule applies per activity: every activity starts from zero, and requests without an activity form a group of their own.
-- Each result (`ScoutAutomation.MergedRequestLine`) has `Activity`, `ItemName`, `Quantity` and `MaxBranch`, the branch that asked for the highest quantity. Results are sorted by activity and item.
-- On a tie between different branches, all of them are listed in `MaxBranch` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
+- `Merge-ScoutRequest`: combines requests using the highest-request rule. Material is shared between branches, so for each item the highest requested quantity applies instead of the sum (Wouters 6 and Jonggivers 4 shields give 6 shields).
+- The highest-request rule applies per activity: every activity starts from zero, and requests without an activity form a group of their own.
+- Each result (`ScoutAutomation.MergedRequestLine`) has `Activity`, `ItemName`, `Quantity` and `HighestRequestBy`, the branch that asked for the highest quantity. Results are sorted by activity and item.
+- On a tie between different branches, all of them are listed in `HighestRequestBy` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
 - 5 Pester tests for `Merge-ScoutRequest` (157 tests in total): overlap, a single branch, an empty inbox, a tie and separate activities. They pass in PowerShell 7 and Windows PowerShell 5.1.
 

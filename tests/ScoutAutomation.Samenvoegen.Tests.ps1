@@ -1,13 +1,13 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 <#
-    Pester tests for combining requests using the MAX rule (Merge-ScoutRequest).
+    Pester tests for combining requests using the highest-request rule (Merge-ScoutRequest).
 
     Run from the repository root:
         Invoke-Pester -Path .\tests -Output Detailed
 
     These tests build the requests directly in memory, in the same shape that
     Import-ScoutRequest returns. No CSV files, data folder or configuration are needed:
-    a failure in these tests is caused by the MAX rule, not by the import.
+    a failure in these tests is caused by the highest-request rule, not by the import.
 #>
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
     Justification = 'Pester: variables from BeforeAll are used in It blocks.')]
@@ -57,7 +57,7 @@ AfterAll {
     Remove-Module -Name ScoutAutomation -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Merge-ScoutRequest: MAX rule' {
+Describe 'Merge-ScoutRequest: highest-request rule' {
 
     It 'takes the highest quantity on overlap and remembers which branch asked for it' {
         $wouters = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 }
@@ -69,8 +69,8 @@ Describe 'Merge-ScoutRequest: MAX rule' {
         $result[0].PSObject.TypeNames | Should -Contain 'ScoutAutomation.MergedRequestLine'
         $result[0].Activity | Should -Be 'Zomerkamp 2027'
         $result[0].ItemName | Should -Be 'Schild'
-        $result[0].Quantity | Should -Be 6 -Because 'the MAX rule takes the highest quantity, not the sum (10)'
-        $result[0].MaxBranch | Should -Be @('Wouters')
+        $result[0].Quantity | Should -Be 6 -Because 'the highest-request rule takes the highest quantity, not the sum (10)'
+        $result[0].HighestRequestBy | Should -Be @('Wouters')
     }
 
     It 'returns every item of a single branch unchanged, sorted by item, without warnings' {
@@ -81,10 +81,10 @@ Describe 'Merge-ScoutRequest: MAX rule' {
         $result.Count | Should -Be 2
         $result[0].ItemName | Should -Be 'Schild'
         $result[0].Quantity | Should -Be 6
-        $result[0].MaxBranch | Should -Be @('Wouters')
+        $result[0].HighestRequestBy | Should -Be @('Wouters')
         $result[1].ItemName | Should -Be 'Tent 6p'
         $result[1].Quantity | Should -Be 2
-        $result[1].MaxBranch | Should -Be @('Wouters')
+        $result[1].HighestRequestBy | Should -Be @('Wouters')
         $warnings.Count | Should -Be 0 -Because 'one branch can never tie with itself'
     }
 
@@ -106,12 +106,12 @@ Describe 'Merge-ScoutRequest: MAX rule' {
 
         $result.Count | Should -Be 1
         $result[0].Quantity | Should -Be 6
-        $result[0].MaxBranch | Should -Be @('Jonggivers', 'Wouters') -Because 'tied branches are sorted, whatever the order of the files'
+        $result[0].HighestRequestBy | Should -Be @('Jonggivers', 'Wouters') -Because 'tied branches are sorted, whatever the order of the files'
         $warnings.Count | Should -Be 1
         $warnings[0].Message | Should -Match 'Jonggivers, Wouters'
     }
 
-    It 'applies the MAX rule per activity, so each activity starts from zero' {
+    It 'applies the highest-request rule per activity, so each activity starts from zero' {
         $camp = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 } -Activity 'Zomerkamp 2027'
         $weekend = New-TestRequest -Branch 'Jonggivers' -Line @{ 'Schild' = 9 } -Activity 'Weekend maart'
 
@@ -120,9 +120,9 @@ Describe 'Merge-ScoutRequest: MAX rule' {
         $result.Count | Should -Be 2 -Because 'the same item in two activities gives two results'
         $result[0].Activity | Should -Be 'Weekend maart'
         $result[0].Quantity | Should -Be 9
-        $result[0].MaxBranch | Should -Be @('Jonggivers')
+        $result[0].HighestRequestBy | Should -Be @('Jonggivers')
         $result[1].Activity | Should -Be 'Zomerkamp 2027'
         $result[1].Quantity | Should -Be 6 -Because 'the 9 shields of the weekend do not count for the camp'
-        $result[1].MaxBranch | Should -Be @('Wouters')
+        $result[1].HighestRequestBy | Should -Be @('Wouters')
     }
 }

@@ -13,7 +13,7 @@ Volgens het projectvoorstel (MVP 1): *activiteiten, takken, materiaalartikelen (
 | Voorraad | `data/stock.json` | `ItemName` | `ItemName`, `Quantity`, `LastUpdated` |
 | Activiteiten | `data/activities.json` | `Name` | `Name`, `StartDate`, `EndDate`, `Location`, `Branches` |
 
-Niet in dit onderdeel (komt in latere onderdelen): het inlezen van aanvraagbestanden uit de inbox, de MAX-regel, de gewichtscontrole, back-ups voor elke voorraadwijziging en de centrale logging (`Write-ScoutLog`). De opslaglaag is wel al zo gebouwd dat die onderdelen erop kunnen verder bouwen.
+Niet in dit onderdeel (komt in latere onderdelen): het inlezen van aanvraagbestanden uit de inbox, de highest-request rule, de gewichtscontrole, back-ups voor elke voorraadwijziging en de centrale logging (`Write-ScoutLog`). De opslaglaag is wel al zo gebouwd dat die onderdelen erop kunnen verder bouwen.
 
 ## 2. Mappenstructuur
 

@@ -34,7 +34,7 @@
     .EXAMPLE
         $aanvragen = Receive-ScoutRequest | Where-Object Status -eq 'Processed' | ForEach-Object Request
 
-        Verwerkt de inbox en bewaart de geldige aanvragen voor de volgende stap (MAX-regel).
+        Verwerkt de inbox en bewaart de geldige aanvragen voor de volgende stap (highest-request rule).
     .INPUTS
         Geen.
     .OUTPUTS
