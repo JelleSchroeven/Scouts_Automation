@@ -3,6 +3,23 @@
 Alle belangrijke wijzigingen aan de module `ScoutAutomation` staan in dit bestand, de nieuwste bovenaan.
 De opbouw volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en de versienummers volgen [Semantic Versioning](https://semver.org/lang/nl/). Het versienummer staat ook in het modulemanifest (`src/ScoutAutomation/ScoutAutomation.psd1`).
 
+## [Unreleased]
+
+Part 3 of the MVP: combining the branches' requests using the MAX rule (block B2 of the planning).
+
+### Added
+
+- `Merge-ScoutRequest`: combines requests using the MAX rule. Material is shared between branches, so for each item the highest requested quantity applies instead of the sum (Wouters 6 and Jonggivers 4 shields give 6 shields).
+- The MAX rule applies per activity: every activity starts from zero, and requests without an activity form a group of their own.
+- Each result (`ScoutAutomation.MergedRequestLine`) has `Activity`, `ItemName`, `Quantity` and `MaxBranch`, the branch that asked for the highest quantity. Results are sorted by activity and item.
+- On a tie between different branches, all of them are listed in `MaxBranch` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
+- Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
+- Pester test for overlapping requests (153 tests in total), passing in PowerShell 7 and Windows PowerShell 5.1.
+
+### Changed
+
+- The module manifest's description and comments are now in English.
+
 ## [0.2.0] - 2026-12-20
 
 Onderdeel 2 van de MVP: materiaalaanvragen van de takken binnenhalen via de inbox (blok B1 van de planning).

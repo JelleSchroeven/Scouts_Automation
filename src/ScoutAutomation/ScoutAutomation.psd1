@@ -5,44 +5,45 @@
     Author               = 'Jelle Schroeven'
     CompanyName          = 'Erasmushogeschool Brussel'
     Copyright            = '(c) 2026 Jelle Schroeven'
-    Description          = 'Automatisering van materiaalaanvragen, voorraad en laadgewicht voor scoutskampen.'
+    Description          = 'Automates material requests, stock and load weight for scout camps.'
 
-    # Werkt op Windows PowerShell 5.1 (standaard op elk Windows-toestel) en PowerShell 7.
+    # Runs on Windows PowerShell 5.1 (installed on every Windows machine) and PowerShell 7.
     PowerShellVersion    = '5.1'
     CompatiblePSEditions = @('Desktop', 'Core')
 
-    # Expliciete lijsten in plaats van wildcards: sneller laden en een duidelijk publiek contract.
+    # Explicit lists instead of wildcards: faster loading and a clear public contract.
     FunctionsToExport    = @(
-        # Configuratie en opslag
+        # Configuration and storage
         'Import-ScoutConfiguration'
         'Get-ScoutConfiguration'
         'Initialize-ScoutDataStore'
 
-        # Takken
+        # Branches
         'Get-ScoutBranch'
         'New-ScoutBranch'
         'Set-ScoutBranch'
         'Remove-ScoutBranch'
 
-        # Materiaalartikelen (catalogus)
+        # Material items (catalogue)
         'Get-ScoutItem'
         'New-ScoutItem'
         'Set-ScoutItem'
         'Remove-ScoutItem'
 
-        # Voorraad
+        # Stock
         'Get-ScoutStock'
         'Set-ScoutStock'
 
-        # Activiteiten
+        # Activities
         'Get-ScoutActivity'
         'New-ScoutActivity'
         'Set-ScoutActivity'
         'Remove-ScoutActivity'
 
-        # Materiaalaanvragen van de takken
+        # Material requests from the branches
         'Import-ScoutRequest'
         'Receive-ScoutRequest'
+        'Merge-ScoutRequest'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()
