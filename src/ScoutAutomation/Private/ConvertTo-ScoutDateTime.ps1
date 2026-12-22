@@ -1,11 +1,11 @@
 ﻿function ConvertTo-ScoutDateTime {
     <#
     .SYNOPSIS
-        Zet een datum uit JSON om naar [datetime], cultuuronafhankelijk.
+        Converts a date from JSON to [datetime], independent of the culture.
     .DESCRIPTION
-        PowerShell 7 maakt van ISO-datums in JSON al een [datetime], Windows PowerShell 5.1
-        laat ze als tekst staan. Deze functie aanvaardt beide en gebruikt de invariante
-        cultuur, zodat een Belgische (dd/MM) of Amerikaanse (MM/dd) instelling niets uitmaakt.
+        PowerShell 7 already turns ISO dates in JSON into a [datetime], Windows PowerShell 5.1
+        leaves them as text. This function accepts both and uses the invariant culture, so a
+        Belgian (dd/MM) or American (MM/dd) setting makes no difference.
     .EXAMPLE
         ConvertTo-ScoutDateTime -Value '2027-07-01'
     #>

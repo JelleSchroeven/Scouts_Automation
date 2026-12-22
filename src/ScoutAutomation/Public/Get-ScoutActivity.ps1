@@ -1,25 +1,25 @@
 ﻿function Get-ScoutActivity {
     <#
     .SYNOPSIS
-        Haalt activiteiten (kampen, weekends) op.
+        Gets activities (camps, weekends).
     .DESCRIPTION
-        Geeft de geregistreerde activiteiten terug met hun periode, locatie en de takken
-        die deelnemen. Met -Branch worden enkel activiteiten van die tak getoond, met
-        -Upcoming enkel activiteiten die nog niet voorbij zijn.
+        Returns the registered activities with their period, location and the branches that
+        take part. With -Branch only activities of that branch are shown, with -Upcoming
+        only activities that are not over yet.
     .PARAMETER Name
-        Naam van de activiteit. Wildcards zijn toegelaten.
+        Name of the activity. Wildcards are allowed.
     .PARAMETER Branch
-        Enkel activiteiten waaraan deze tak deelneemt.
+        Only activities in which this branch takes part.
     .PARAMETER Upcoming
-        Enkel activiteiten waarvan de einddatum vandaag of later is.
+        Only activities with an end date of today or later.
     .EXAMPLE
         Get-ScoutActivity -Upcoming
 
-        Toont alle activiteiten die nog moeten komen of bezig zijn.
+        Shows all activities that are still to come or in progress.
     .EXAMPLE
         Get-ScoutActivity -Branch 'Wouters'
 
-        Toont alle activiteiten van de Wouters.
+        Shows all activities of the Wouters.
     .INPUTS
         System.String
     .OUTPUTS
@@ -77,7 +77,7 @@
 
             if ($found.Count -eq 0 -and -not [WildcardPattern]::ContainsWildcardCharacters($pattern)) {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ActivityNotFound' -Category ObjectNotFound -TargetObject $pattern `
-                            -Message "De activiteit '$pattern' bestaat niet."))
+                            -Message "The activity '$pattern' does not exist."))
             }
         }
     }

@@ -1,20 +1,20 @@
 ﻿function Get-ScoutBranch {
     <#
     .SYNOPSIS
-        Haalt de takken van de scoutsgroep op.
+        Gets the branches of the scout group.
     .DESCRIPTION
-        Geeft de geregistreerde takken terug (bijvoorbeeld Kapoenen, Wouters, Jonggivers).
-        Zonder parameters worden alle takken getoond. -Name aanvaardt wildcards.
+        Returns the registered branches (for example Kapoenen, Wouters, Jonggivers).
+        Without parameters all branches are shown. -Name accepts wildcards.
     .PARAMETER Name
-        Naam van de tak. Wildcards zijn toegelaten.
+        Name of the branch. Wildcards are allowed.
     .EXAMPLE
         Get-ScoutBranch
 
-        Toont alle takken.
+        Shows all branches.
     .EXAMPLE
         Get-ScoutBranch -Name 'J*'
 
-        Toont alle takken waarvan de naam met J begint.
+        Shows all branches with a name that starts with J.
     .INPUTS
         System.String
     .OUTPUTS
@@ -54,7 +54,7 @@
 
             if ($found.Count -eq 0 -and -not [WildcardPattern]::ContainsWildcardCharacters($pattern)) {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'BranchNotFound' -Category ObjectNotFound -TargetObject $pattern `
-                            -Message "De tak '$pattern' bestaat niet."))
+                            -Message "The branch '$pattern' does not exist."))
             }
         }
     }

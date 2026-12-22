@@ -1,19 +1,19 @@
 ﻿function Save-ScoutData {
     <#
     .SYNOPSIS
-        Schrijft alle records van een gegevenstype veilig weg naar het JSON-bestand.
+        Safely writes all records of a data type to its JSON file.
     .DESCRIPTION
-        Drie beschermingen tegen gegevensverlies:
-          1. Lock     : slechts één proces tegelijk mag schrijven (Lock-ScoutDataFile).
-          2. Versie   : als het bestand gewijzigd is sinds Read-ScoutData, wordt er NIET
-                        geschreven (anders zouden de wijzigingen van iemand anders verloren gaan).
-          3. Atomisch : eerst naar een tijdelijk bestand schrijven en dat daarna in één stap
-                        vervangen, zodat een crash nooit een half geschreven bestand achterlaat.
-        Deze functie gebruikt bewust .NET-methoden in plaats van cmdlets zoals Move-Item:
-        die zouden -WhatIf en -Confirm van de aanroeper overnemen en opnieuw vragen stellen.
-        De publieke functie beslist via ShouldProcess OF er opgeslagen wordt.
+        Three protections against data loss:
+          1. Lock    : only one process at a time may write (Lock-ScoutDataFile).
+          2. Version : if the file changed since Read-ScoutData, NOTHING is written
+                        (otherwise someone else's changes would be lost).
+          3. Atomic  : first write to a temporary file and then replace the original in one
+                        step, so a crash never leaves a half-written file behind.
+        This function deliberately uses .NET methods instead of cmdlets such as Move-Item:
+        those would inherit -WhatIf and -Confirm from the caller and ask questions again.
+        The public function decides through ShouldProcess WHETHER anything is saved.
     .OUTPUTS
-        De nieuwe versie (hash) van het bestand.
+        The new version (hash) of the file.
     .EXAMPLE
         $data = Read-ScoutData -Entity Item
         $data.Items.Add($newItem)
@@ -45,7 +45,7 @@
         $currentVersion = Get-ScoutFileVersion -Path $path
         if ($currentVersion -ne $ExpectedVersion) {
             throw (New-ScoutErrorRecord -ErrorId 'DataFileChanged' -Category WriteError -TargetObject $path `
-                    -Message "Het gegevensbestand '$path' werd intussen door iemand anders gewijzigd. Er werd niets opgeslagen, voer de opdracht opnieuw uit.")
+                    -Message "The data file '$path' was changed by someone else in the meantime. Nothing was saved, run the command again.")
         }
 
         $records = @($Items | ConvertTo-ScoutRecord -Entity $Entity)
@@ -55,19 +55,19 @@
         [System.IO.File]::WriteAllText($tempPath, $json, [System.Text.UTF8Encoding]::new($false))
 
         if (Test-Path -LiteralPath $path -PathType Leaf) {
-            # [NullString]::Value in plaats van $null: PowerShell zet $null om naar een lege
-            # string bij een .NET-parameter van het type string, en Replace weigert "".
+            # [NullString]::Value instead of $null: PowerShell converts $null to an empty string
+            # for a .NET parameter of type string, and Replace refuses "".
             [System.IO.File]::Replace($tempPath, $path, [NullString]::Value)
         }
         else {
             [System.IO.File]::Move($tempPath, $path)
         }
 
-        Write-Verbose "$($Items.Count) record(s) opgeslagen in '$path'."
+        Write-Verbose "$($Items.Count) record(s) saved in '$path'."
         Get-ScoutFileVersion -Path $path
     }
     finally {
-        # Lock altijd vrijgeven, ook als er iets misliep.
+        # Always release the lock, even if something went wrong.
         $lock.Dispose()
     }
 }

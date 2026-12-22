@@ -1,22 +1,22 @@
 ﻿function Set-ScoutBranch {
     <#
     .SYNOPSIS
-        Wijzigt de omschrijving van een tak.
+        Changes the description of a branch.
     .DESCRIPTION
-        De naam is de sleutel waarmee activiteiten en aanvragen naar de tak verwijzen
-        en kan daarom niet gewijzigd worden.
+        The name is the key that activities and requests use to refer to the branch, so it
+        cannot be changed.
     .PARAMETER Name
-        Naam van de tak.
+        Name of the branch.
     .PARAMETER Description
-        Nieuwe omschrijving.
+        New description.
     .PARAMETER PassThru
-        Geeft de gewijzigde tak terug.
+        Returns the changed branch.
     .EXAMPLE
-        Set-ScoutBranch -Name 'Wouters' -Description '8 tot 11 jaar, 24 leden'
+        Set-ScoutBranch -Name 'Wouters' -Description '8 to 11 years, 24 members'
     .INPUTS
-        Objecten met een eigenschap Name, bijvoorbeeld uit Get-ScoutBranch.
+        Objects with a property Name, for example from Get-ScoutBranch.
     .OUTPUTS
-        ScoutAutomation.Branch, enkel met -PassThru.
+        ScoutAutomation.Branch, only with -PassThru.
     .LINK
         Get-ScoutBranch
     #>
@@ -55,12 +55,12 @@
         $index = Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name
         if ($index -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'BranchNotFound' -Category ObjectNotFound -TargetObject $Name `
-                        -Message "De tak '$Name' bestaat niet."))
+                        -Message "The branch '$Name' does not exist."))
             return
         }
 
         $branch = $data.Items[$index]
-        if ($PSCmdlet.ShouldProcess($branch.Name, "Omschrijving wijzigen naar '$Description'")) {
+        if ($PSCmdlet.ShouldProcess($branch.Name, "Change description to '$Description'")) {
             $branch.Description = $Description
             $updated.Add($branch)
         }

@@ -1,10 +1,10 @@
 ﻿function Get-ScoutRecordIndex {
     <#
     .SYNOPSIS
-        Zoekt de positie van een record in een lijst op basis van zijn sleutel.
+        Finds the position of a record in a list by its key.
     .DESCRIPTION
-        Vergelijkt hoofdletterongevoelig ('Schild' en 'schild' zijn hetzelfde artikel).
-        Geeft -1 terug als het record niet bestaat.
+        The comparison is case-insensitive ('Schild' and 'schild' are the same item).
+        Returns -1 if the record does not exist.
     .EXAMPLE
         Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key 'Schild'
     #>

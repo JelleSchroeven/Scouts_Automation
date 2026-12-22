@@ -1,33 +1,33 @@
 ﻿function Set-ScoutActivity {
     <#
     .SYNOPSIS
-        Wijzigt een bestaande activiteit.
+        Changes an existing activity.
     .DESCRIPTION
-        Past de periode, de locatie of de deelnemende takken van een activiteit aan.
-        Enkel de opgegeven parameters worden gewijzigd. -Branch vervangt de volledige
-        lijst van takken, alle takken moeten bestaan.
+        Changes the period, the location or the participating branches of an activity. Only
+        the given parameters are changed. -Branch replaces the full list of branches, and all
+        branches must exist.
     .PARAMETER Name
-        Naam van de activiteit.
+        Name of the activity.
     .PARAMETER StartDate
-        Nieuwe startdatum.
+        New start date.
     .PARAMETER EndDate
-        Nieuwe einddatum.
+        New end date.
     .PARAMETER Location
-        Nieuwe locatie.
+        New location.
     .PARAMETER Branch
-        Nieuwe lijst van deelnemende takken (vervangt de bestaande lijst).
+        New list of participating branches (replaces the existing list).
     .PARAMETER PassThru
-        Geeft de gewijzigde activiteit terug.
+        Returns the changed activity.
     .EXAMPLE
         Set-ScoutActivity -Name 'Zomerkamp 2027' -Branch 'Wouters', 'Jonggivers', 'Givers'
 
-        Voegt de Givers toe aan het kamp (de volledige lijst wordt opgegeven).
+        Adds the Givers to the camp (the full list is given).
     .EXAMPLE
         Set-ScoutActivity -Name 'Zomerkamp 2027' -EndDate 2027-08-01 -WhatIf
     .INPUTS
-        Objecten met een eigenschap Name, bijvoorbeeld uit Get-ScoutActivity.
+        Objects with a property Name, for example from Get-ScoutActivity.
     .OUTPUTS
-        ScoutAutomation.Activity, enkel met -PassThru.
+        ScoutAutomation.Activity, only with -PassThru.
     .LINK
         Get-ScoutActivity
     #>
@@ -83,19 +83,19 @@
         $index = Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name
         if ($index -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ActivityNotFound' -Category ObjectNotFound -TargetObject $Name `
-                        -Message "De activiteit '$Name' bestaat niet."))
+                        -Message "The activity '$Name' does not exist."))
             return
         }
         $activity = $data.Items[$index]
 
-        # Eerst de nieuwe waarden bepalen en controleren, pas daarna iets wijzigen.
+        # First determine and check the new values, only then change anything.
         $newStart = $activity.StartDate
         $newEnd = $activity.EndDate
         if ($PSBoundParameters.ContainsKey('StartDate')) { $newStart = $StartDate.Date }
         if ($PSBoundParameters.ContainsKey('EndDate')) { $newEnd = $EndDate.Date }
         if ($newEnd -lt $newStart) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ActivityInvalidPeriod' -Category InvalidArgument -TargetObject $activity.Name `
-                        -Message "De einddatum ($($newEnd.ToString('yyyy-MM-dd'))) ligt voor de startdatum ($($newStart.ToString('yyyy-MM-dd')))."))
+                        -Message "The end date ($($newEnd.ToString('yyyy-MM-dd'))) is before the start date ($($newStart.ToString('yyyy-MM-dd')))."))
             return
         }
 
@@ -112,17 +112,17 @@
 
         $changes = [System.Collections.Generic.List[string]]::new()
         if ($PSBoundParameters.ContainsKey('StartDate') -or $PSBoundParameters.ContainsKey('EndDate')) {
-            $changes.Add(('periode {0:yyyy-MM-dd} tot {1:yyyy-MM-dd}' -f $newStart, $newEnd))
+            $changes.Add(('period {0:yyyy-MM-dd} to {1:yyyy-MM-dd}' -f $newStart, $newEnd))
         }
-        if ($PSBoundParameters.ContainsKey('Location')) { $changes.Add("locatie '$Location'") }
-        if ($PSBoundParameters.ContainsKey('Branch')) { $changes.Add("takken $($newBranches -join ', ')") }
+        if ($PSBoundParameters.ContainsKey('Location')) { $changes.Add("location '$Location'") }
+        if ($PSBoundParameters.ContainsKey('Branch')) { $changes.Add("branches $($newBranches -join ', ')") }
 
         if ($changes.Count -eq 0) {
-            Write-Warning "Geen wijzigingen opgegeven voor '$($activity.Name)'."
+            Write-Warning "No changes given for '$($activity.Name)'."
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($activity.Name, "Activiteit wijzigen: $($changes -join ', ')")) {
+        if ($PSCmdlet.ShouldProcess($activity.Name, "Change activity: $($changes -join ', ')")) {
             $activity.StartDate = $newStart
             $activity.EndDate = $newEnd
             $activity.Branches = [string[]]$newBranches

@@ -1,34 +1,34 @@
 ﻿function Set-ScoutItem {
     <#
     .SYNOPSIS
-        Wijzigt een bestaand materiaalartikel in de catalogus.
+        Changes an existing material item in the catalogue.
     .DESCRIPTION
-        Past de categorie, het gewicht of de eenheid van een artikel aan. Enkel de
-        opgegeven parameters worden gewijzigd, de rest blijft behouden.
-        De naam is de sleutel en kan niet gewijzigd worden (verwijder het artikel en
-        maak een nieuw aan, zodat de voorraad niet ongemerkt aan een andere naam hangt).
+        Changes the category, weight or unit of an item. Only the given parameters are
+        changed, the rest is kept.
+        The name is the key and cannot be changed (remove the item and create a new one, so
+        the stock does not end up under another name unnoticed).
     .PARAMETER Name
-        Naam van het artikel dat gewijzigd wordt.
+        Name of the item to change.
     .PARAMETER Category
-        Nieuwe categorie.
+        New category.
     .PARAMETER WeightKg
-        Nieuw gewicht per stuk in kilogram.
+        New weight per piece in kilograms.
     .PARAMETER Unit
-        Nieuwe eenheid.
+        New unit.
     .PARAMETER PassThru
-        Geeft het gewijzigde artikel terug.
+        Returns the changed item.
     .EXAMPLE
         Set-ScoutItem -Name 'Tent 6p' -WeightKg 21.5
 
-        Past het gewicht van een tent aan.
+        Changes the weight of a tent.
     .EXAMPLE
         Get-ScoutItem -Category 'Spel' | Set-ScoutItem -Category 'Spelmateriaal' -WhatIf
 
-        Toont welke artikelen een nieuwe categorie zouden krijgen.
+        Shows which items would get a new category.
     .INPUTS
-        Objecten met een eigenschap Name, bijvoorbeeld uit Get-ScoutItem.
+        Objects with a property Name, for example from Get-ScoutItem.
     .OUTPUTS
-        ScoutAutomation.Item, enkel met -PassThru.
+        ScoutAutomation.Item, only with -PassThru.
     .LINK
         Get-ScoutItem
     #>
@@ -80,22 +80,22 @@
         $index = Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name
         if ($index -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ItemNotFound' -Category ObjectNotFound -TargetObject $Name `
-                        -Message "Het artikel '$Name' bestaat niet in de catalogus."))
+                        -Message "The item '$Name' does not exist in the catalogue."))
             return
         }
 
         $item = $data.Items[$index]
         $changes = [System.Collections.Generic.List[string]]::new()
-        if ($PSBoundParameters.ContainsKey('Category')) { $changes.Add("categorie '$Category'") }
-        if ($PSBoundParameters.ContainsKey('WeightKg')) { $changes.Add("gewicht $WeightKg kg") }
-        if ($PSBoundParameters.ContainsKey('Unit')) { $changes.Add("eenheid '$Unit'") }
+        if ($PSBoundParameters.ContainsKey('Category')) { $changes.Add("category '$Category'") }
+        if ($PSBoundParameters.ContainsKey('WeightKg')) { $changes.Add("weight $WeightKg kg") }
+        if ($PSBoundParameters.ContainsKey('Unit')) { $changes.Add("unit '$Unit'") }
 
         if ($changes.Count -eq 0) {
-            Write-Warning "Geen wijzigingen opgegeven voor '$($item.Name)'. Gebruik -Category, -WeightKg of -Unit."
+            Write-Warning "No changes given for '$($item.Name)'. Use -Category, -WeightKg or -Unit."
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($item.Name, "Artikel wijzigen: $($changes -join ', ')")) {
+        if ($PSCmdlet.ShouldProcess($item.Name, "Change item: $($changes -join ', ')")) {
             if ($PSBoundParameters.ContainsKey('Category')) { $item.Category = $Category.Trim() }
             if ($PSBoundParameters.ContainsKey('WeightKg')) { $item.WeightKg = $WeightKg }
             if ($PSBoundParameters.ContainsKey('Unit')) { $item.Unit = $Unit.Trim() }

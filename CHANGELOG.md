@@ -1,7 +1,7 @@
 # Changelog
 
-Alle belangrijke wijzigingen aan de module `ScoutAutomation` staan in dit bestand, de nieuwste bovenaan.
-De opbouw volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en de versienummers volgen [Semantic Versioning](https://semver.org/lang/nl/). Het versienummer staat ook in het modulemanifest (`src/ScoutAutomation/ScoutAutomation.psd1`).
+All notable changes to the `ScoutAutomation` module are listed in this file, newest first.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version numbers follow [Semantic Versioning](https://semver.org/). The version number is also in the module manifest (`src/ScoutAutomation/ScoutAutomation.psd1`).
 
 ## [Unreleased]
 
@@ -20,44 +20,45 @@ Part 3 of the MVP: combining the branches' requests using the highest-request ru
 
 ### Changed
 
-- The module manifest's description and comments are now in English.
+- All help, messages, comments, test descriptions and documentation are now in English. CSV column names (`Tak`, `Artikel`, `Aantal`, `Activiteit`) stay Dutch, because the leaders fill them in; English names still work too.
+- The reason file next to a rejected request is now called `<name>.reason.txt` instead of `<naam>.reden.txt`.
 - README: MVP part 3 marked as done, `Merge-ScoutRequest` added to the available functions (replacing the planned name `Merge-MaterialRequests`), with usage examples, an overview of the test files, and a progress entry.
 
 ## [0.2.0] - 2026-12-20
 
-Onderdeel 2 van de MVP: materiaalaanvragen van de takken binnenhalen via de inbox (blok B1 van de planning).
+Part 2 of the MVP: collecting the branches' material requests through the inbox (block B1 of the planning).
 
-### Toegevoegd
+### Added
 
-- `Import-ScoutRequest`: leest de CSV-aanvragen van de takken in uit de inbox (`Paths.Inbox`), een map of één bestand, ook via de pipeline. Leest enkel, verplaatst niets.
-- Herkenning van het scheidingsteken (`;` of `,`) en de codering (UTF-8 met of zonder BOM, Windows-1252), zodat een CSV rechtstreeks uit Excel werkt.
-- Controle van elke aanvraag tegen de bestaande gegevens: verplichte kolommen, één bestaande tak per bestand, artikelen uit de catalogus zonder dubbels, gehele aantallen van 1 tot 100000 en een optionele activiteit waaraan de tak deelneemt. Alle problemen van een bestand komen samen in één melding met regelnummers.
-- De tak wordt uit de bestandsnaam gehaald (`Wouters.csv`, `wouters_zomerkamp.csv`) als de kolom `Tak` ontbreekt.
-- `Receive-ScoutRequest`: verwerkt de inbox. Geldige aanvragen gaan naar de map met verwerkte aanvragen (`Paths.Archive`), ongeldige naar quarantaine (`Paths.Rejected`) met een bestand `<naam>.reden.txt`. Ondersteunt `-WhatIf` en `-Confirm`.
-- Verplaatste bestanden krijgen datum en uur vooraan in hun naam, zodat een nieuwe aanvraag nooit een oudere overschrijft.
-- Voorbeeldaanvragen in `examples/aanvragen/` (drie geldige en één met fouten).
-- 60 Pester-tests voor het inlezen en verwerken van aanvragen (149 in totaal), geslaagd in PowerShell 7 en Windows PowerShell 5.1.
+- `Import-ScoutRequest`: reads the branches' CSV requests from the inbox (`Paths.Inbox`), a folder or a single file, also through the pipeline. Only reads, moves nothing.
+- Recognises the delimiter (`;` or `,`) and the encoding (UTF-8 with or without BOM, Windows-1252), so a CSV straight from Excel works.
+- Checks every request against the existing data: required columns, one existing branch per file, items from the catalogue without duplicates, whole quantities from 1 to 100000 and an optional activity in which the branch takes part. All problems of a file are combined in one message with line numbers.
+- The branch is taken from the file name (`Wouters.csv`, `wouters_zomerkamp.csv`) if the column `Tak` is missing.
+- `Receive-ScoutRequest`: processes the inbox. Valid requests go to the folder with processed requests (`Paths.Archive`), invalid ones to quarantine (`Paths.Rejected`) with a file `<naam>.reden.txt`. Supports `-WhatIf` and `-Confirm`.
+- Moved files get the date and time at the start of their name, so a new request never overwrites an older one.
+- Example requests in `examples/aanvragen/` (three valid ones and one with errors).
+- 60 Pester tests for reading and processing requests (149 in total), passing in PowerShell 7 and Windows PowerShell 5.1.
 
-### Gewijzigd
+### Changed
 
-- `Initialize-ScoutDataStore` maakt nu ook de mappen voor inbox, verwerkte aanvragen en quarantaine aan als ze in de configuratie staan.
-- De richtlijnentest controleert nu ook dat `Receive-*`-functies `-WhatIf` ondersteunen.
+- `Initialize-ScoutDataStore` now also creates the folders for the inbox, processed requests and quarantine if they are in the configuration.
+- The guidelines test now also checks that `Receive-*` functions support `-WhatIf`.
 
-### Veiligheid en robuustheid
+### Safety and robustness
 
-- Een aanvraag die nog open staat (bijvoorbeeld in Excel) blijft in de inbox en wordt bij de volgende verwerking opnieuw geprobeerd.
-- Is de inbox, het archief of de quarantainemap niet bereikbaar, dan stopt `Receive-ScoutRequest` met een duidelijke fout in plaats van half te verwerken.
+- A request that is still open (for example in Excel) stays in the inbox and is tried again at the next run.
+- If the inbox, archive or quarantine folder is not reachable, `Receive-ScoutRequest` stops with a clear error instead of processing only half of the files.
 
 ## [0.1.0] - 2026-12-08
 
-Onderdeel 1 van de MVP: gegevensbeheer.
+Part 1 of the MVP: data management.
 
-### Toegevoegd
+### Added
 
-- Module `ScoutAutomation` met manifest, `Public/` en `Private/`, één functie per bestand.
-- Configuratie in JSON (`Import-ScoutConfiguration`, `Get-ScoutConfiguration`), relatieve paden worden volledige paden.
-- `Initialize-ScoutDataStore` om de datamap en lege gegevensbestanden aan te maken.
-- Beheer van takken, materiaalartikelen (met gewicht), voorraad en activiteiten (`Get-`, `New-`, `Set-`, `Remove-`).
-- Opslag in JSON met een lockbestand, versiecontrole en atomisch schrijven.
-- Voorbeeld-CSV's en `examples/Initialize-ExampleData.ps1`.
-- 89 Pester-tests, geslaagd in PowerShell 7 en Windows PowerShell 5.1.
+- Module `ScoutAutomation` with a manifest, `Public/` and `Private/`, one function per file.
+- Configuration in JSON (`Import-ScoutConfiguration`, `Get-ScoutConfiguration`), relative paths become full paths.
+- `Initialize-ScoutDataStore` to create the data folder and empty data files.
+- Management of branches, material items (with weight), stock and activities (`Get-`, `New-`, `Set-`, `Remove-`).
+- Storage in JSON with a lock file, a version check and atomic writes.
+- Example CSVs and `examples/Initialize-ExampleData.ps1`.
+- 89 Pester tests, passing in PowerShell 7 and Windows PowerShell 5.1.

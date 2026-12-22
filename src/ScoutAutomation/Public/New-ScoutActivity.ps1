@@ -1,26 +1,26 @@
 ﻿function New-ScoutActivity {
     <#
     .SYNOPSIS
-        Registreert een nieuwe activiteit, zoals een kamp of weekend.
+        Registers a new activity, such as a camp or weekend.
     .DESCRIPTION
-        Een activiteit heeft een unieke naam, een begin- en einddatum, een optionele
-        locatie en de takken die deelnemen. Alle takken moeten al geregistreerd zijn
-        (New-ScoutBranch). De materiaalaanvragen van de takken worden later aan een
-        activiteit gekoppeld.
+        An activity has a unique name, a start and end date, an optional location and the
+        branches that take part. All branches must already be registered (New-ScoutBranch).
+        The material requests of the branches are linked to an activity
+        later.
     .PARAMETER Name
-        Unieke naam, bijvoorbeeld 'Zomerkamp 2027'.
+        Unique name, for example 'Zomerkamp 2027'.
     .PARAMETER StartDate
-        Eerste dag van de activiteit.
+        First day of the activity.
     .PARAMETER EndDate
-        Laatste dag van de activiteit. Mag niet voor de startdatum liggen.
+        Last day of the activity. Cannot be before the start date.
     .PARAMETER Location
-        Optionele locatie.
+        Optional location.
     .PARAMETER Branch
-        Takken die deelnemen.
+        Branches that take part.
     .EXAMPLE
         New-ScoutActivity -Name 'Zomerkamp 2027' -StartDate 2027-07-21 -EndDate 2027-07-31 -Location 'Bütgenbach' -Branch 'Wouters', 'Jonggivers'
     .INPUTS
-        Objecten met de eigenschappen Name, StartDate, EndDate, Location en Branch.
+        Objects with the properties Name, StartDate, EndDate, Location and Branch.
     .OUTPUTS
         ScoutAutomation.Activity
     .LINK
@@ -77,13 +77,13 @@
 
         if ((Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name) -ge 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ActivityAlreadyExists' -Category ResourceExists -TargetObject $Name `
-                        -Message "De activiteit '$Name' bestaat al. Gebruik Set-ScoutActivity om ze te wijzigen."))
+                        -Message "The activity '$Name' already exists. Use Set-ScoutActivity to change it."))
             return
         }
 
         if ($EndDate.Date -lt $StartDate.Date) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ActivityInvalidPeriod' -Category InvalidArgument -TargetObject $Name `
-                        -Message "De einddatum ($($EndDate.ToString('yyyy-MM-dd'))) ligt voor de startdatum ($($StartDate.ToString('yyyy-MM-dd')))."))
+                        -Message "The end date ($($EndDate.ToString('yyyy-MM-dd'))) is before the start date ($($StartDate.ToString('yyyy-MM-dd')))."))
             return
         }
 
@@ -103,8 +103,8 @@
                 Branches  = $branchNames
             })
 
-        $period = '{0:yyyy-MM-dd} tot {1:yyyy-MM-dd}' -f $StartDate, $EndDate
-        if ($PSCmdlet.ShouldProcess($Name, "Activiteit registreren ($period, takken: $($branchNames -join ', '))")) {
+        $period = '{0:yyyy-MM-dd} to {1:yyyy-MM-dd}' -f $StartDate, $EndDate
+        if ($PSCmdlet.ShouldProcess($Name, "Register activity ($period, branches: $($branchNames -join ', '))")) {
             $data.Items.Add($activity)
             $added.Add($activity)
         }

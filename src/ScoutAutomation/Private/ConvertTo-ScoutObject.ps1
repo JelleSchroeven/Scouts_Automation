@@ -1,12 +1,12 @@
 ﻿function ConvertTo-ScoutObject {
     <#
     .SYNOPSIS
-        Zet een ingelezen JSON-record om naar een getypeerd object.
+        Converts a JSON record that was read to a typed object.
     .DESCRIPTION
-        Zorgt dat elk object dezelfde eigenschappen, datatypes en PSTypeName heeft,
-        ongeacht of het uit Windows PowerShell 5.1 of PowerShell 7 komt (die twee
-        lezen datums in JSON verschillend in). Samen met ConvertTo-ScoutRecord is dit
-        de enige plaats waar het gegevensmodel per type vastligt.
+        Makes sure every object has the same properties, data types and PSTypeName, whether it
+        comes from Windows PowerShell 5.1 or PowerShell 7 (those two read dates in JSON
+        differently). Together with ConvertTo-ScoutRecord this is the only place where the
+        data model of each type is defined.
     .EXAMPLE
         $json | ConvertFrom-Json | ConvertTo-ScoutObject -Entity Item
     #>

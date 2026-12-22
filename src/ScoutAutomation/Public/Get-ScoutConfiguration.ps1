@@ -1,18 +1,18 @@
 ﻿function Get-ScoutConfiguration {
     <#
     .SYNOPSIS
-        Toont de actieve configuratie van ScoutAutomation.
+        Shows the active configuration of ScoutAutomation.
     .DESCRIPTION
-        Geeft de configuratie terug die met Import-ScoutConfiguration (of automatisch bij
-        het laden van de module) ingelezen werd, met alle paden als volledige paden.
+        Returns the configuration that was loaded with Import-ScoutConfiguration (or
+        automatically when the module was loaded), with all paths as full paths.
     .EXAMPLE
         Get-ScoutConfiguration
 
-        Toont de volledige configuratie.
+        Shows the full configuration.
     .EXAMPLE
         (Get-ScoutConfiguration).Paths.Data
 
-        Toont enkel de map waarin de gegevens bewaard worden.
+        Shows only the folder in which the data is stored.
     .OUTPUTS
         ScoutAutomation.Configuration
     .LINK
@@ -24,7 +24,7 @@
 
     if ($null -eq $script:ScoutConfig) {
         $PSCmdlet.ThrowTerminatingError((New-ScoutErrorRecord -ErrorId 'ConfigurationNotLoaded' -Category InvalidOperation `
-                    -Message 'Er is geen configuratie geladen. Voer eerst Import-ScoutConfiguration -Path <pad naar config.json> uit.'))
+                    -Message 'No configuration is loaded. Run Import-ScoutConfiguration -Path <path to config.json> first.'))
     }
     $script:ScoutConfig
 }

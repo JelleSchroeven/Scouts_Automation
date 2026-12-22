@@ -1,38 +1,38 @@
 ﻿function Set-ScoutStock {
     <#
     .SYNOPSIS
-        Stelt de voorraad van een artikel in of past ze aan.
+        Sets or adjusts the stock of an item.
     .DESCRIPTION
-        Twee manieren om de voorraad te wijzigen:
-          -Quantity   : de getelde hoeveelheid instellen (bijvoorbeeld na een inventaris).
-          -Adjustment : een aantal bijtellen of aftrekken (bijvoorbeeld +4 na een aankoop,
-                        -1 als er iets kapot is).
-        Het artikel moet in de catalogus bestaan. De voorraad kan nooit negatief worden.
-        Alle wijzigingen uit één pipeline worden in één schrijfactie opgeslagen.
+        Two ways to change the stock:
+          -Quantity   : set the counted quantity (for example after a stocktake).
+          -Adjustment : add or subtract a number (for example +4 after a purchase,
+                        -1 if something is broken).
+        The item must exist in the catalogue. The stock can never become negative.
+        All changes from one pipeline are saved in one write action.
     .PARAMETER ItemName
-        Naam van het artikel uit de catalogus.
+        Name of the item in the catalogue.
     .PARAMETER Quantity
-        Nieuwe hoeveelheid in voorraad (0 of meer).
+        New quantity in stock (0 or more).
     .PARAMETER Adjustment
-        Aantal dat bij de huidige voorraad opgeteld wordt (negatief om af te trekken).
+        Number that is added to the current stock (negative to subtract).
     .PARAMETER PassThru
-        Geeft de gewijzigde voorraadregel terug.
+        Returns the changed stock record.
     .EXAMPLE
         Set-ScoutStock -ItemName 'Schild' -Quantity 8
 
-        Na een inventaris: er zijn 8 schilden.
+        After a stocktake: there are 8 shields.
     .EXAMPLE
         Set-ScoutStock -ItemName 'Tent 6p' -Adjustment -1 -PassThru
 
-        Eén tent is kapot. Toont de nieuwe voorraad.
+        One tent is broken. Shows the new stock.
     .EXAMPLE
         Import-Csv .\examples\voorraad.csv -Delimiter ';' | Set-ScoutStock -WhatIf
 
-        Toont welke voorraad een inventarislijst zou instellen, zonder iets op te slaan.
+        Shows which stock a stocktake list would set, without saving anything.
     .INPUTS
-        Objecten met de eigenschappen ItemName (of Artikel/Name) en Quantity (of Aantal).
+        Objects with the properties ItemName (or Artikel/Name) and Quantity (or Aantal).
     .OUTPUTS
-        ScoutAutomation.Stock, enkel met -PassThru.
+        ScoutAutomation.Stock, only with -PassThru.
     .LINK
         Get-ScoutStock
     #>
@@ -73,11 +73,11 @@
     }
 
     process {
-        # Het artikel moet bestaan. We nemen de schrijfwijze uit de catalogus over.
+        # The item must exist. We use the spelling from the catalogue.
         $itemIndex = Get-ScoutRecordIndex -List $catalog -KeyProperty 'Name' -Key $ItemName
         if ($itemIndex -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ItemNotFound' -Category ObjectNotFound -TargetObject $ItemName `
-                        -Message "Het artikel '$ItemName' bestaat niet in de catalogus. Voeg het eerst toe met New-ScoutItem."))
+                        -Message "The item '$ItemName' does not exist in the catalogue. Add it first with New-ScoutItem."))
             return
         }
         $canonicalName = $catalog[$itemIndex].Name
@@ -97,11 +97,11 @@
 
         if ($newQuantity -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'StockNegative' -Category InvalidArgument -TargetObject $canonicalName `
-                        -Message "De voorraad van '$canonicalName' kan niet negatief worden (huidig $current, aanpassing $Adjustment)."))
+                        -Message "The stock of '$canonicalName' cannot become negative (current $current, adjustment $Adjustment)."))
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($canonicalName, "Voorraad wijzigen van $current naar $newQuantity")) {
+        if ($PSCmdlet.ShouldProcess($canonicalName, "Change stock from $current to $newQuantity")) {
             $record = ConvertTo-ScoutObject -Entity Stock -InputObject ([pscustomobject]@{
                     ItemName    = $canonicalName
                     Quantity    = $newQuantity

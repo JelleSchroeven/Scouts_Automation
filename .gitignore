@@ -1,4 +1,4 @@
-# Runtime-mappen: worden door de tool zelf gevuld
+# Runtime folders: filled by the tool itself
 inbox/
 archive/
 rejected/
@@ -6,14 +6,14 @@ reports/
 backups/
 logs/
 
-# Gegevens van de scoutsgroep: horen niet in versiebeheer.
-# Initialize-ScoutDataStore maakt lege bestanden aan, voorbeelddata staat in examples/.
+# Data of the scout group: does not belong in version control.
+# Initialize-ScoutDataStore creates empty files, example data is in examples/.
 data/*.json
 
-# Tijdelijke bestanden van de opslaglaag
+# Temporary files of the storage layer
 data/*.lock
 data/*.tmp
 
-# Pester-resultaten
+# Pester results
 testResults.xml
 coverage.xml

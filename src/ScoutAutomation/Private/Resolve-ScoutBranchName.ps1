@@ -1,10 +1,10 @@
 ﻿function Resolve-ScoutBranchName {
     <#
     .SYNOPSIS
-        Controleert dat takken bestaan en geeft hun officiële schrijfwijze terug.
+        Checks that branches exist and returns their official spelling.
     .DESCRIPTION
-        'wouters' wordt 'Wouters' zoals in de takkenlijst, dubbels worden weggelaten.
-        Bestaat een tak niet, dan volgt een fout met de foutcode BranchNotFound.
+        'wouters' becomes 'Wouters' as in the branch list, duplicates are left out.
+        If a branch does not exist, an error with error code BranchNotFound follows.
     .EXAMPLE
         Resolve-ScoutBranchName -Name 'wouters', 'Jonggivers' -KnownBranch $branches
     #>
@@ -26,12 +26,12 @@
         $index = Get-ScoutRecordIndex -List $KnownBranch -KeyProperty 'Name' -Key $requested.Trim()
         if ($index -lt 0) {
             throw (New-ScoutErrorRecord -ErrorId 'BranchNotFound' -Category ObjectNotFound -TargetObject $requested `
-                    -Message "De tak '$requested' bestaat niet. Registreer ze eerst met New-ScoutBranch.")
+                    -Message "The branch '$requested' does not exist. Register it first with New-ScoutBranch.")
         }
         if (-not $resolved.Contains($KnownBranch[$index].Name)) {
             $resolved.Add($KnownBranch[$index].Name)
         }
     }
-    # Komma: geef de array als één geheel terug, ook als ze één element bevat.
+    # Comma: return the array as a whole, even if it contains one element.
     , $resolved.ToArray()
 }

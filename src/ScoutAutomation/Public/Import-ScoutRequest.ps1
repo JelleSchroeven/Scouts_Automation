@@ -1,55 +1,55 @@
 ﻿function Import-ScoutRequest {
     <#
     .SYNOPSIS
-        Leest de materiaalaanvragen van de takken in uit de inbox (CSV).
+        Reads the branches' material requests from the inbox (CSV).
     .DESCRIPTION
-        Elke tak plaatst één CSV-bestand met zijn materiaallijst in de inbox. Deze functie
-        leest die bestanden in, controleert ze en geeft per geldig bestand één aanvraag terug.
+        Each branch puts one CSV file with its material list in the inbox. This function reads
+        those files, checks them and returns one request per valid file.
 
-        Verwacht formaat (scheidingsteken ';' of ',', zoals Excel het bewaart):
+        Expected format (delimiter ';' or ',', as Excel saves it):
 
             Tak;Artikel;Aantal;Activiteit
             Wouters;Schild;6;Zomerkamp 2027
             Wouters;Tent 6p;4;Zomerkamp 2027
 
-        De kolommen Tak en Activiteit zijn optioneel. Zonder kolom Tak wordt de tak uit de
-        bestandsnaam gehaald: 'Wouters.csv' of 'wouters_zomerkamp.csv' is een aanvraag van
-        de Wouters. Engelse kolomnamen (Branch, Item, Quantity, Activity) mogen ook.
+        The columns Tak and Activiteit are optional. Without a column Tak the branch is taken
+        from the file name: 'Wouters.csv' or 'wouters_zomerkamp.csv' is a request from the
+        Wouters. English column names (Branch, Item, Quantity, Activity) are allowed too.
 
-        Controles per bestand: verplichte kolommen, één bestaande tak per bestand, elk artikel
-        bestaat in de catalogus en staat er maar één keer in, elk aantal is een geheel getal
-        van 1 tot 100000, en een opgegeven activiteit bestaat en de tak neemt eraan deel.
+        Checks per file: required columns, one existing branch per file, every item exists in
+        the catalogue and is listed only once, every quantity is a whole number from 1 to
+        100000, and if an activity is given, it exists and the branch takes part in it.
 
-        Een ongeldig bestand geeft een niet-blokkerende fout (foutcode RequestInvalid) met
-        alle problemen en de regelnummers, de andere bestanden worden gewoon verwerkt.
-        De fout heeft het pad van het bestand als TargetObject, zodat een volgende stap het
-        naar de map rejected/ kan verplaatsen.
+        An invalid file gives a non-terminating error (error code RequestInvalid) with all
+        problems and their line numbers, the other files are simply processed. The error has
+        the path of the file as its TargetObject, so a next step can move it to the folder
+        rejected/.
 
-        Deze functie leest enkel: ze verplaatst en wijzigt geen bestanden. Om de inbox te
-        verwerken (goede bestanden naar het archief, foute naar quarantaine) gebruik je
+        This function only reads: it moves and changes no files. To process the inbox (good
+        files to the archive, bad ones to quarantine), use
         Receive-ScoutRequest.
     .PARAMETER Path
-        Een CSV-bestand of een map met CSV-bestanden. Standaard de inbox uit de
-        configuratie (Paths.Inbox).
+        A CSV file or a folder with CSV files. Defaults to the inbox from the configuration
+        (Paths.Inbox).
     .EXAMPLE
         Import-ScoutRequest
 
-        Leest alle aanvragen uit de inbox van de configuratie.
+        Reads all requests from the inbox in the configuration.
     .EXAMPLE
-        Import-ScoutRequest -Path .\examples\aanvraag-wouters.csv | Select-Object -ExpandProperty Lines
+        Import-ScoutRequest -Path .\examples\aanvragen\wouters.csv | Select-Object -ExpandProperty Lines
 
-        Leest één bestand in en toont de aangevraagde artikelen.
+        Reads one file and shows the requested items.
     .EXAMPLE
-        Import-ScoutRequest -ErrorVariable fouten -ErrorAction SilentlyContinue
-        $fouten | ForEach-Object { "$($_.TargetObject): $($_.Exception.Message)" }
+        Import-ScoutRequest -ErrorVariable requestErrors -ErrorAction SilentlyContinue
+        $requestErrors | ForEach-Object { "$($_.TargetObject): $($_.Exception.Message)" }
 
-        Leest alle geldige aanvragen in en toont daarna welke bestanden geweigerd werden en waarom.
+        Reads all valid requests and then shows which files were rejected and why.
     .INPUTS
-        System.String of FileInfo (bijvoorbeeld van Get-ChildItem).
+        System.String or FileInfo (for example from Get-ChildItem).
     .OUTPUTS
-        ScoutAutomation.Request, met de eigenschappen Branch, Activity, FileName, SourcePath,
-        BranchSource (Column of FileName), Lines (ScoutAutomation.RequestLine: Branch, ItemName, Quantity, LineNumber),
-        ItemCount, SubmittedAt (wanneer het bestand laatst bewaard werd) en ImportedAt.
+        ScoutAutomation.Request, with the properties Branch, Activity, FileName, SourcePath,
+        BranchSource (Column or FileName), Lines (ScoutAutomation.RequestLine: Branch, ItemName, Quantity, LineNumber),
+        ItemCount, SubmittedAt (when the file was last saved) and ImportedAt.
     .LINK
         Receive-ScoutRequest
     .LINK
@@ -83,7 +83,7 @@
             $inbox = Get-ScoutPropertyValue -InputObject $script:ScoutConfig.Paths -Name 'Inbox'
             if (-not $inbox) {
                 $PSCmdlet.ThrowTerminatingError((New-ScoutErrorRecord -ErrorId 'InboxNotConfigured' -Category InvalidArgument `
-                            -Message 'Er is geen inbox ingesteld. Voeg Paths.Inbox toe aan de configuratie of geef -Path op.'))
+                            -Message 'No inbox is configured. Add Paths.Inbox to the configuration or use -Path.'))
             }
             $Path = $inbox
         }
@@ -91,14 +91,14 @@
         foreach ($entry in $Path) {
             if (-not (Test-Path -LiteralPath $entry)) {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'RequestPathNotFound' -Category ObjectNotFound -TargetObject $entry `
-                            -Message "Het pad '$entry' bestaat niet. Controleer of de gedeelde map bereikbaar is."))
+                            -Message "The path '$entry' does not exist. Check that the shared folder is reachable."))
                 continue
             }
 
             if (Test-Path -LiteralPath $entry -PathType Container) {
                 $files = @(Get-ChildItem -LiteralPath $entry -Filter '*.csv' -File | Sort-Object -Property Name)
                 if ($files.Count -eq 0) {
-                    Write-Verbose "Geen aanvragen gevonden in '$entry'."
+                    Write-Verbose "No requests found in '$entry'."
                 }
             }
             else {
@@ -106,14 +106,14 @@
             }
 
             foreach ($file in $files) {
-                Write-Verbose "Aanvraag inlezen: '$($file.FullName)'."
+                Write-Verbose "Reading request: '$($file.FullName)'."
                 try {
                     $csv = Read-ScoutCsvFile -Path $file.FullName
                 }
                 catch {
                     $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'RequestUnreadable' -Category ReadError `
                                 -TargetObject $file.FullName -Exception $_.Exception `
-                                -Message "Het bestand '$($file.Name)' kon niet gelezen worden: $($_.Exception.Message)"))
+                                -Message "The file '$($file.Name)' could not be read: $($_.Exception.Message)"))
                     continue
                 }
 
@@ -121,13 +121,13 @@
                     -KnownBranch $branches -KnownItem $catalog -KnownActivity $activities
 
                 if ($result.Problems.Count -gt 0) {
-                    $message = "De aanvraag '$($file.Name)' is ongeldig:`n - " + ($result.Problems -join "`n - ")
+                    $message = "The request '$($file.Name)' is invalid:`n - " + ($result.Problems -join "`n - ")
                     $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'RequestInvalid' -Category InvalidData `
                                 -TargetObject $file.FullName -Message $message))
                     continue
                 }
 
-                Write-Verbose "Aanvraag van '$($result.Request.Branch)' ingelezen: $($result.Request.ItemCount) artikel(en)."
+                Write-Verbose "Request from '$($result.Request.Branch)' read: $($result.Request.ItemCount) item(s)."
                 $result.Request
             }
         }

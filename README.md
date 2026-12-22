@@ -1,172 +1,172 @@
 # Scouts_Automation
  
-Een PowerShell-automatisering voor de planning van scoutsactiviteiten en kampen. De tool verwerkt welk materiaal elke tak wil meenemen naar kamp, voegt alles samen tot één duidelijke paklijst voor de camion en maakt die lijst voor iedereen zichtbaar, zodat de leiding eenvoudig kan nakijken of alles mee is.
+A PowerShell automation for planning scout activities and camps. The tool processes which material each branch wants to take to camp, combines everything into one clear packing list for the truck and makes that list visible to everyone, so the leaders can easily check that everything is on board.
  
-> Status: in ontwikkeling. Dit project is een schoolopdracht voor het opleidingsonderdeel System Automation & Scripting (Erasmushogeschool Brussel, 3BaTI).
+> Status: in development. This project is a school assignment for the course System Automation & Scripting (Erasmushogeschool Brussel, 3BaTI).
  
-## Inhoud
+## Contents
  
-1. [Probleemstelling](#probleemstelling)
-2. [Oplossing](#oplossing)
-3. [Werking in het kort](#werking-in-het-kort)
+1. [Problem](#problem)
+2. [Solution](#solution)
+3. [How it works](#how-it-works)
 4. [Minimum Viable Product (MVP)](#minimum-viable-product-mvp)
-5. [Extra uitbreidingen (na de MVP)](#extra-uitbreidingen-na-de-mvp)
-6. [Projectstructuur](#projectstructuur)
-7. [Geplande functies](#geplande-functies)
-8. [Vereisten](#vereisten)
-9. [Installatie](#installatie)
-10. [Gebruik](#gebruik)
+5. [Extensions (after the MVP)](#extensions-after-the-mvp)
+6. [Project structure](#project-structure)
+7. [Functions](#functions)
+8. [Requirements](#requirements)
+9. [Installation](#installation)
+10. [Usage](#usage)
 11. [Tests](#tests)
-12. [Voortgang](#voortgang)
-13. [Referenties](#referenties)
-14. [Auteur](#auteur)
+12. [Progress](#progress)
+13. [References](#references)
+14. [Author](#author)
  
-## Probleemstelling
+## Problem
  
-Binnen een scoutsgroep vraagt de voorbereiding van een kamp veel handwerk:
+In a scout group, preparing a camp takes a lot of manual work:
  
-- Er is geen centraal aanvraagproces en geen gezamenlijke lijst. Elke tak (bijvoorbeeld Wouters en Jonggivers) zet zelf zijn materiaal klaar en controleert enkel zijn eigen groep.
-- Materiaal dat door meerdere takken gedeeld wordt, wordt dubbel meegenomen of door niemand voorzien.
-- Tekorten worden ad hoc gemeld via losse Discord-berichten, zonder vast formaat en zonder totaaloverzicht.
-- De voorraad staat in verspreide bestanden die niet gesynchroniseerd zijn tussen de toestellen van de leiding.
-- Het totale gewicht van de lading wordt niet gecontroleerd. Vorig jaar werd de camion overladen.
-- Het proces komt elk kamp en elk weekend terug, maar is volledig manueel en foutgevoelig.
+- There is no central request process and no shared list. Each branch (for example Wouters and Jonggivers) prepares its own material and only checks its own group.
+- Material that is shared by several branches is brought twice or by nobody.
+- Shortages are reported ad hoc in separate Discord messages, without a fixed format and without an overview.
+- The stock is kept in scattered files that are not synchronised between the leaders' machines.
+- The total weight of the load is not checked. Last year the truck was overloaded.
+- The process returns every camp and every weekend, but is fully manual and error-prone.
  
-## Oplossing
+## Solution
  
-Een PowerShell-module die dit proces als infrastructuurautomatisering aanpakt. PowerShell vormt de kern van het project: bestandsverwerking, validatie, geplande taken, rapportgeneratie, logging en uitrol gebeuren allemaal in PowerShell. Een eventuele webinterface of Discord-koppeling is enkel een extra bedieningslaag bovenop dezelfde engine.
+A PowerShell module that treats this process as infrastructure automation. PowerShell is the core of the project: file processing, validation, scheduled tasks, report generation, logging and deployment all happen in PowerShell. A possible web interface or Discord integration is only an extra control layer on top of the same engine.
  
-Belangrijkste onderdelen:
+Main parts:
  
-- **Gedeelde inbox:** elke tak plaatst een aanvraagbestand (CSV) in een gedeelde map. De tool haalt die bestanden automatisch op, valideert ze en verwerkt ze in bulk. Verwerkte bestanden gaan naar `archive/`, foutieve naar `rejected/` met een duidelijke foutmelding.
-- **Highest-request rule:** omdat materiaal tussen takken gedeeld wordt, gebruikt de tool per artikel de hoogste aangevraagde hoeveelheid. Voorbeeld: 6 schilden voor de Wouters en 4 voor de Jonggivers geeft een gezamenlijke behoefte van 6 schilden.
-- **Voorraadcontrole:** de voorraad staat centraal (JSON) en wordt beschermd met een lockmechanisme en een automatische back-up voor elke wijziging.
-- **Gewichtscontrole:** elk artikel heeft een gewicht. De tool berekent het totaalgewicht van de lading en vergelijkt dit met de maximale laadcapaciteit van de camion uit de configuratie. Boven 90 procent volgt een waarschuwing, boven 100 procent de status TE ZWAAR.
-- **Rapporten:** één gezamenlijke materiaallijst met afvinkkolom, een tekortenlijst (boodschappen) en een gewichtsrapport.
-- **Geplande taak en uitrol:** een Scheduled Task voert de verwerking periodiek uit. Een installatiescript zet alles klaar op een nieuw toestel.
-- **Dry-run, logging en tests:** `-WhatIf` toont wat er zou gebeuren zonder iets te wijzigen, alle acties worden gelogd met rotatie, en de kernlogica wordt getest met Pester.
+- **Shared inbox:** each branch puts a request file (CSV) in a shared folder. The tool collects those files automatically, validates them and processes them in bulk. Processed files go to `archive/`, invalid ones to `rejected/` with a clear error message.
+- **Highest-request rule:** because material is shared between branches, the tool uses the highest requested quantity for each item. Example: 6 shields for the Wouters and 4 for the Jonggivers give a combined need of 6 shields.
+- **Stock check:** the stock is stored centrally (JSON) and protected with a lock mechanism and an automatic backup before every change.
+- **Weight check:** every item has a weight. The tool calculates the total weight of the load and compares it with the maximum load capacity of the truck from the configuration. Above 90 percent there is a warning, above 100 percent the status is TOO HEAVY.
+- **Reports:** one combined material list with a checkbox column, a shortage list (shopping) and a weight report.
+- **Scheduled task and deployment:** a scheduled task runs the processing periodically. An installation script sets everything up on a new machine.
+- **Dry run, logging and tests:** `-WhatIf` shows what would happen without changing anything, all actions are logged with rotation, and the core logic is tested with Pester.
  
-## Werking in het kort
+## How it works
  
 ```
-Tak plaatst CSV in inbox/
+Branch puts CSV in inbox/
         |
         v
-Geplande taak start Invoke-ScoutWorkflow
+Scheduled task starts Invoke-ScoutWorkflow
         |
         v
-Inlezen en valideren  --(fout)-->  rejected/ + foutrapport
+Read and validate  --(error)-->  rejected/ + error report
         |
         v
-Aanvragen combineren (highest-request rule)
+Combine requests (highest-request rule)
         |
         v
-Voorraad controleren  -->  tekortenlijst
+Check stock   -->  shortage list
         |
         v
-Gewicht controleren   -->  OK / WAARSCHUWING / TE ZWAAR
+Check weight  -->  OK / WARNING / TOO HEAVY
         |
         v
-Rapporten in reports/, aanvraag naar archive/, alles gelogd in logs/
+Reports in reports/, request to archive/, everything logged in logs/
 ```
  
 ## Minimum Viable Product (MVP)
  
-De MVP is geslaagd wanneer de volgende twaalf onderdelen werken:
+The MVP is successful when the following twelve parts work:
  
-| Nr | Onderdeel | Omschrijving | Status |
+| No | Part | Description | Status |
 |---:|---|---|---|
-| 1 | Gegevensbeheer | Activiteiten, takken, materiaalartikelen (met gewicht per stuk) en voorraad inlezen en beheren. Zie [docs/gegevensbeheer.md](docs/gegevensbeheer.md). | Basis klaar |
-| 2 | Inbox-verwerking | Aanvraagbestanden automatisch ophalen uit een gedeelde map, valideren, verwerken en archiveren of weigeren. | Klaar (automatisch starten via de geplande taak volgt in onderdeel 7) |
-| 3 | Aanvragen combineren | Per artikel de hoogste aangevraagde hoeveelheid gebruiken (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
-| 4 | Voorraad controleren | Behoefte vergelijken met de voorraad en tekorten bepalen. | Gepland |
-| 5 | Gewichtscontrole | Totaalgewicht berekenen en vergelijken met de maximale laadcapaciteit uit de configuratie, met waarschuwing bij overschrijding. | Gepland |
-| 6 | Rapporten genereren | Gezamenlijke materiaallijst met afvinkkolom (per artikel de hoeveelheid en welke takken het nodig hebben), tekortenlijst en gewichtsrapport. | Gepland |
-| 7 | Geplande uitvoering en uitrol | Geplande taak registreren via PowerShell en een installatiescript voor meerdere toestellen. | Gepland |
-| 8 | Back-up en onderhoud | Automatische back-up van de voorraad voor elke wijziging en rotatie van oude logs en back-ups. | Gepland |
-| 9 | Dry-runmodus | Acties simuleren via `-WhatIf` (`SupportsShouldProcess`) zonder gegevens op te slaan of bestanden te verplaatsen. | Deels (alle Gegevensbeheer-functies) |
-| 10 | Degelijke logging | Tijdstip, logniveau (INFO, WARNING, ERROR), actie, resultaat en foutdetails. Dry-runs worden duidelijk onderscheiden. Logs worden geroteerd. | Gepland |
-| 11 | Foutafhandeling en validatie | Ongeldige invoer, ontbrekende velden, onbekende artikelen en onverwachte fouten opvangen met begrijpelijke meldingen. | Deels (Gegevensbeheer) |
-| 12 | Tests en documentatie | Kernfunctionaliteit testen met Pester en gebruiksinstructies voorzien. | Deels (Gegevensbeheer) |
+| 1 | Data management | Read and manage activities, branches, material items (with weight per piece) and stock. See [docs/gegevensbeheer.md](docs/gegevensbeheer.md). | Basis done |
+| 2 | Inbox processing | Automatically collect request files from a shared folder, validate, process and archive or reject them. | Done (starting automatically through the scheduled task follows in part 7) |
+| 3 | Combining requests | Use the highest requested quantity for each item (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
+| 4 | Checking stock | Compare the need with the stock and determine shortages. | Planned |
+| 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Planned |
+| 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Planned |
+| 7 | Scheduled runs and deployment | Register a scheduled task through PowerShell and an installation script for several machines. | Planned |
+| 8 | Backup and maintenance | Automatic backup of the stock before every change and rotation of old logs and backups. | Planned |
+| 9 | Dry-run mode | Simulate actions with `-WhatIf` (`SupportsShouldProcess`) without saving data or moving files. | Partly (all data management functions) |
+| 10 | Proper logging | Time, log level (INFO, WARNING, ERROR), action, result and error details. Dry runs are clearly marked. Logs are rotated. | Planned |
+| 11 | Error handling and validation | Catch invalid input, missing fields, unknown items and unexpected errors with understandable messages. | Partly (data management) |
+| 12 | Tests and documentation | Test the core functionality with Pester and provide instructions for use. | Partly (data management) |
  
-### Succescriteria
+### Success criteria
  
-- Aanvraagbestanden van meerdere takken worden automatisch uit de inbox opgehaald, gevalideerd en gearchiveerd of geweigerd.
-- Aanvragen worden volgens de highest-request rule gecombineerd.
-- Voorraad, tekorten en totaalgewicht worden correct berekend, met een waarschuwing bij een te zware lading.
-- De verwerking draait automatisch via een geplande taak en kan met één script op een tweede toestel geïnstalleerd worden.
-- Een dry-run toont wat er zou gebeuren zonder iets te wijzigen.
-- Acties, fouten en dry-runs zijn terug te vinden in de logs.
-- De belangrijkste scenario's zijn gedekt door Pester-tests.
+- Request files from several branches are automatically collected from the inbox, validated and archived or rejected.
+- Requests are combined using the highest-request rule.
+- Stock, shortages and total weight are calculated correctly, with a warning when the load is too heavy.
+- The processing runs automatically through a scheduled task and can be installed on a second machine with one script.
+- A dry run shows what would happen without changing anything.
+- Actions, errors and dry runs can be found in the logs.
+- The most important scenarios are covered by Pester tests.
  
-## Extra uitbreidingen (na de MVP)
+## Extensions (after the MVP)
  
-Deze onderdelen worden pas aangepakt wanneer de volledige MVP werkt:
+These parts are only started once the full MVP works:
  
-- Discord-webhook voor meldingen (alle takken hebben ingediend, materiaal ontbreekt, camion te zwaar), aangestuurd vanuit PowerShell met `Invoke-RestMethod`.
-- Webinterface of Discord-bot om aanvragen in te dienen.
-- HTML-overzicht als extra rapportformaat.
-- SQLite als alternatieve gegevensopslag (beter bestand tegen gelijktijdige schrijfacties).
-- CI/CD via GitHub Actions om de Pester-tests automatisch uit te voeren.
-- `FileSystemWatcher` als alternatief voor de geplande taak, zodat nieuwe aanvragen direct verwerkt worden.
+- Discord webhook for notifications (all branches have submitted, material is missing, truck too heavy), driven from PowerShell with `Invoke-RestMethod`.
+- Web interface or Discord bot to submit requests.
+- HTML overview as an extra report format.
+- SQLite as an alternative data store (handles simultaneous writes better).
+- CI/CD with GitHub Actions to run the Pester tests automatically.
+- `FileSystemWatcher` as an alternative to the scheduled task, so new requests are processed immediately.
  
-## Projectstructuur
+## Project structure
  
-Mappenstructuur (de mappen met een * worden later door de tool zelf aangemaakt en staan in `.gitignore`):
+Folder structure (the folders with a * are created later by the tool itself and are in `.gitignore`):
 
 ```
 Scouts_Automation/
   src/ScoutAutomation/
-    ScoutAutomation.psd1   modulemanifest (versie, compatibiliteit, lijst van publieke functies)
-    ScoutAutomation.psm1   laadt Private/ en Public/ en de standaardconfiguratie
-    Public/                functies voor de gebruiker, één functie per bestand
-    Private/               interne hulpfuncties (opslag, lock, conversies, fouten)
-  config/                  instellingen (paden, capaciteit camion, drempels, lock-timeout)
-  data/                    takken, catalogus, voorraad en activiteiten (JSON, niet in git)
-  examples/                voorbeeld-CSV's en een script om ze in te lezen
-  tests/                   Pester-tests
-  docs/                    analyse, design en uitleg per onderdeel
-  inbox/ *                 nieuwe aanvragen van de takken
-  archive/ *               verwerkte aanvragen (Paths.Archive, "verwerkt")
-  rejected/ *              quarantaine: ongeldige aanvragen met redenbestand (Paths.Rejected)
-  reports/ *               gegenereerde rapporten
-  backups/ *               voorraadback-ups
-  logs/ *                  logbestanden
+    ScoutAutomation.psd1   module manifest (version, compatibility, list of public functions)
+    ScoutAutomation.psm1   loads Private/ and Public/ and the default configuration
+    Public/                functions for the user, one function per file
+    Private/               internal helper functions (storage, lock, conversions, errors)
+  config/                  settings (paths, truck capacity, thresholds, lock timeout)
+  data/                    branches, catalogue, stock and activities (JSON, not in git)
+  examples/                example CSVs and a script to load them
+  tests/                   Pester tests
+  docs/                    analysis, design and explanation per part
+  inbox/ *                 new requests from the branches
+  archive/ *               processed requests (Paths.Archive)
+  rejected/ *              quarantine: invalid requests with a reason file (Paths.Rejected)
+  reports/ *               generated reports
+  backups/ *               stock backups
+  logs/ *                  log files
 ```
 
-**Waarom Public en Private?** Enkel de functies in `Public/` worden geëxporteerd (expliciet opgesomd in het manifest) en vormen de vaste "interface" voor de gebruiker. De hulpfuncties in `Private/` zijn enkel binnen de module bereikbaar. Zo kan de interne werking (bijvoorbeeld de opslag van JSON naar SQLite) veranderen zonder dat scripts van gebruikers breken. Eén functie per bestand houdt de code overzichtelijk en maakt wijzigingen in git makkelijk te volgen.
+**Why Public and Private?** Only the functions in `Public/` are exported (listed explicitly in the manifest) and form the fixed "interface" for the user. The helper functions in `Private/` can only be reached inside the module. That way the internals (for example the storage, from JSON to SQLite) can change without breaking users' scripts. One function per file keeps the code clear and makes changes easy to follow in git.
 
-**Waarom staat `data/*.json` in `.gitignore`?** Dat zijn de echte gegevens van de scoutsgroep, die tijdens het gebruik veranderen (net als logs en back-ups). Enkel `data/.gitkeep` zit in git, zodat de map bestaat. Na een nieuwe clone maakt `Initialize-ScoutDataStore` de lege bestanden aan. Voorbeelddata staat in `examples/`.
+**Why is `data/*.json` in `.gitignore`?** That is the real data of the scout group, which changes during use (just like logs and backups). Only `data/.gitkeep` is in git, so the folder exists. After a new clone, `Initialize-ScoutDataStore` creates the empty files. Example data is in `examples/`.
 
-### Gegevensformaten
+### Data formats
  
-| Gegevens | Formaat | Reden |
+| Data | Format | Reason |
 |---|---|---|
-| Aanvragen van de takken | CSV | Leiders kunnen die zelf in Excel maken, eenvoudig in te lezen met `Import-Csv`. |
-| Configuratie | JSON | Geneste instellingen, eenvoudig te valideren met `ConvertFrom-Json`. |
-| Catalogus en voorraad | JSON | Centrale opslag met lock en back-up. |
+| Requests from the branches | CSV | Leaders can make them in Excel themselves, easy to read with `Import-Csv`. |
+| Configuration | JSON | Nested settings, easy to validate with `ConvertFrom-Json`. |
+| Catalogue and stock | JSON | Central storage with lock and backup. |
  
-## Geplande functies
+## Functions
 
-### Beschikbaar: Gegevensbeheer
+### Available: Data management
 
-| Functie | Doel |
+| Function | Purpose |
 |---|---|
-| `Import-ScoutConfiguration`, `Get-ScoutConfiguration` | Configuratie laden, valideren en tonen |
-| `Initialize-ScoutDataStore` | Datamap en lege gegevensbestanden aanmaken (overschrijft nooit) |
-| `Get-`, `New-`, `Set-`, `Remove-ScoutBranch` | Takken beheren |
-| `Get-`, `New-`, `Set-`, `Remove-ScoutItem` | Materiaalartikelen met gewicht per stuk beheren |
-| `Get-ScoutStock`, `Set-ScoutStock` | Voorraad opvragen, instellen (`-Quantity`) of aanpassen (`-Adjustment`) |
-| `Get-`, `New-`, `Set-`, `Remove-ScoutActivity` | Activiteiten (kampen, weekends) met deelnemende takken beheren |
+| `Import-ScoutConfiguration`, `Get-ScoutConfiguration` | Load, validate and show the configuration |
+| `Initialize-ScoutDataStore` | Create the data folder and empty data files (never overwrites) |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutBranch` | Manage branches |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutItem` | Manage material items with their weight per piece |
+| `Get-ScoutStock`, `Set-ScoutStock` | Get, set (`-Quantity`) or adjust (`-Adjustment`) the stock |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutActivity` | Manage activities (camps, weekends) and the branches that take part |
 
-### Beschikbaar: Aanvragen inlezen
+### Available: Reading requests
 
-| Functie | Doel |
+| Function | Purpose |
 |---|---|
-| `Import-ScoutRequest` | Aanvraagbestanden (CSV) per tak inlezen en controleren tegen takken, catalogus en activiteiten, zonder iets te verplaatsen |
-| `Receive-ScoutRequest` | De inbox verwerken: geldige aanvragen naar `archive/`, ongeldige naar quarantaine (`rejected/`) met een redenbestand, met `-WhatIf` |
+| `Import-ScoutRequest` | Read request files (CSV) per branch and check them against the branches, catalogue and activities, without moving anything |
+| `Receive-ScoutRequest` | Process the inbox: valid requests to `archive/`, invalid ones to quarantine (`rejected/`) with a reason file, with `-WhatIf` |
 
-`Initialize-ScoutDataStore` maakt naast de datamap ook `inbox/`, `archive/` en `rejected/` aan als ze in de configuratie staan. In productie wijzen die paden naar de gedeelde SMB-share, bijvoorbeeld `\\server\scouts\inbox`.
+Besides the data folder, `Initialize-ScoutDataStore` also creates `inbox/`, `archive/` and `rejected/` if they are in the configuration. In production those paths point to the shared SMB folder, for example `\\server\scouts\inbox`.
 
 ### Available: Combining requests
 
@@ -174,45 +174,45 @@ Scouts_Automation/
 |---|---|
 | `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`). Uses the newest quantity of each branch, and warns on a tie between different branches or when a branch lowers its quantity. |
 
-Elke functie heeft help: `Get-Help New-ScoutItem -Full`. Alle ontwerpkeuzes staan in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
+Every function has help: `Get-Help New-ScoutItem -Full`. All design choices are in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
-### Nog te bouwen
+### Still to build
  
-Alle functies volgen de Verb-Noun-conventie met goedgekeurde PowerShell-verbs, `[CmdletBinding()]`, parametervalidatie en comment-based help.
+All functions follow the Verb-Noun convention with approved PowerShell verbs, `[CmdletBinding()]`, parameter validation and comment-based help.
  
-| Functie | Doel |
+| Function | Purpose |
 |---|---|
-| `Test-MaterialAvailability` | Behoefte vergelijken met de voorraad |
-| `Test-LoadWeight` | Totaalgewicht controleren tegen de laadcapaciteit |
-| `New-ShoppingList` | Tekortenlijst genereren |
-| `Export-ActivityReport` | Gezamenlijke materiaallijst en gewichtsrapport exporteren |
-| `Backup-ScoutStock` | Back-up van de voorraad maken |
-| `Remove-OldScoutFiles` | Oude logs en back-ups opruimen |
-| `Write-ScoutLog` | Centrale logging |
-| `Register-ScoutScheduledTask` | Geplande taak registreren |
-| `Install-ScoutAutomation` | Module, configuratie en geplande taak installeren op een toestel |
-| `Invoke-ScoutWorkflow` | Volledige verwerking uitvoeren, met ondersteuning voor `-WhatIf` |
+| `Test-MaterialAvailability` | Compare the need with the stock |
+| `Test-LoadWeight` | Check the total weight against the load capacity |
+| `New-ShoppingList` | Generate the shortage list |
+| `Export-ActivityReport` | Export the combined material list and weight report |
+| `Backup-ScoutStock` | Make a backup of the stock |
+| `Remove-OldScoutFiles` | Clean up old logs and backups |
+| `Write-ScoutLog` | Central logging |
+| `Register-ScoutScheduledTask` | Register the scheduled task |
+| `Install-ScoutAutomation` | Install the module, configuration and scheduled task on a machine |
+| `Invoke-ScoutWorkflow` | Run the full process, with support for `-WhatIf` |
  
-## Vereisten
+## Requirements
  
-- Windows PowerShell 5.1 of PowerShell 7 (de module is getest in beide)
-- Pester 5 of hoger voor de tests (Windows PowerShell bevat standaard Pester 3.4, die volstaat niet)
-- Toegang tot een gedeelde map (SMB-share of gesynchroniseerde cloudmap) voor de inbox en de voorraad
+- Windows PowerShell 5.1 or PowerShell 7 (the module is tested in both)
+- Pester 5 or higher for the tests (Windows PowerShell comes with Pester 3.4, which is not enough)
+- Access to a shared folder (SMB share or synchronised cloud folder) for the inbox and the stock
  
-## Installatie
+## Installation
  
 ```powershell
-# Voorlopige voorbeeldaanroep, kan nog wijzigen
+# Preliminary example, may still change
 git clone https://github.com/JelleSchroeven/Scouts_Automation.git
 cd Scouts_Automation
 # .\Install-ScoutAutomation.ps1 -SharePath '\\server\scouts'
 ```
  
-## Gebruik
+## Usage
  
-### Aanvraag indienen (voor de takken)
+### Submitting a request (for the branches)
  
-Elke tak plaatst één CSV-bestand met zijn materiaallijst in de map `inbox/`. Het bestand kan gewoon in Excel gemaakt worden: `;` en `,` als scheidingsteken en "CSV UTF-8" of gewone CSV worden allemaal herkend.
+Each branch puts one CSV file with its material list in the folder `inbox/`. The file can simply be made in Excel: `;` and `,` as delimiters and "CSV UTF-8" or plain CSV are all recognised.
 
 ```csv
 Tak;Artikel;Aantal;Activiteit
@@ -220,23 +220,23 @@ Wouters;Schild;6;Zomerkamp 2027
 Wouters;Tent 6p;4;Zomerkamp 2027
 ```
 
-- `Artikel` en `Aantal` zijn verplicht. `Tak` en `Activiteit` zijn optioneel: zonder kolom `Tak` haalt de tool de tak uit de bestandsnaam (`Wouters.csv`, `wouters_zomerkamp.csv`).
-- Eén bestand per tak. Elk artikel staat er maar één keer in en moet in de catalogus bestaan.
-- Het aantal is een geheel getal van 1 tot 100000.
-- Voorbeelden staan in `examples/aanvragen/` (drie geldige, waarvan één zonder kolom `Tak`, en één met fouten).
+- `Artikel` (item) and `Aantal` (quantity) are required. `Tak` (branch) and `Activiteit` (activity) are optional: without a column `Tak`, the tool takes the branch from the file name (`Wouters.csv`, `wouters_zomerkamp.csv`).
+- One file per branch. Every item is listed only once and must exist in the catalogue.
+- The quantity is a whole number from 1 to 100000.
+- Examples are in `examples/aanvragen/` (three valid ones, one of them without a column `Tak`, and one with errors).
 
 ```powershell
-# Alle aanvragen uit de inbox inlezen
+# Read all requests from the inbox
 Import-ScoutRequest
 
-# Ingelezen artikelen per tak tonen
+# Show the requested items per branch
 Import-ScoutRequest | Select-Object -ExpandProperty Lines | Format-Table Branch, ItemName, Quantity
 
-# Geweigerde bestanden en de reden tonen, zonder iets te verplaatsen
-Import-ScoutRequest -ErrorVariable fouten -ErrorAction SilentlyContinue | Out-Null
-$fouten | ForEach-Object { $_.Exception.Message }
+# Show rejected files and the reason, without moving anything
+Import-ScoutRequest -ErrorVariable requestErrors -ErrorAction SilentlyContinue | Out-Null
+$requestErrors | ForEach-Object { $_.Exception.Message }
 
-# Inbox verwerken: eerst kijken, dan echt
+# Process the inbox: first look, then for real
 Receive-ScoutRequest -WhatIf
 Receive-ScoutRequest | Format-Table FileName, Status, Branch, Reason
 ```
@@ -256,52 +256,52 @@ Receive-ScoutRequest | Merge-ScoutRequest
 $need = Import-ScoutRequest | Merge-ScoutRequest -WarningVariable warnings
 ```
  
-### Gegevens beheren (voor de beheerder)
+### Managing data (for the administrator)
 
-Zet het pad tussen aanhalingstekens, want het bevat spaties:
+Put the path in quotes, because it contains spaces:
 
 ```powershell
-cd "C:\pad\naar\Scouts_Automation"
+cd "C:\path\to\Scouts_Automation"
 Import-Module .\src\ScoutAutomation\ScoutAutomation.psd1
 
-# Opslag aanmaken en voorbeeldgegevens inlezen (eerst kijken met -WhatIf)
+# Create the storage and load example data (first look with -WhatIf)
 .\examples\Initialize-ExampleData.ps1 -WhatIf
 .\examples\Initialize-ExampleData.ps1
 
-# Of zelf gegevens inlezen uit Excel (Belgische Excel bewaart CSV met ';')
+# Or load data from Excel yourself (Belgian Excel saves CSV with ';')
 Import-Csv .\examples\takken.csv -Delimiter ';' | New-ScoutBranch
 Import-Csv .\examples\catalogus.csv -Delimiter ';' | New-ScoutItem
 Import-Csv .\examples\voorraad.csv -Delimiter ';' | Set-ScoutStock
 
-# Dagelijks gebruik
+# Daily use
 New-ScoutActivity -Name 'Zomerkamp 2027' -StartDate 2027-07-21 -EndDate 2027-07-31 -Branch 'Wouters', 'Jonggivers'
 Set-ScoutStock -ItemName 'Tent 6p' -Adjustment -1 -PassThru
 Get-ScoutStock -IncludeMissing | Where-Object Quantity -eq 0
 ```
 
-### Verwerking starten (voor de beheerder)
+### Starting the process (for the administrator)
  
 ```powershell
-# Simulatie zonder wijzigingen
+# Simulation without changes
 Invoke-ScoutWorkflow -WhatIf
  
-# Echte verwerking
+# Real run
 Invoke-ScoutWorkflow
 ```
  
 ## Tests
  
-De tests gebruiken Pester 5 en werken in een tijdelijke map (`TestDrive`), zodat de echte gegevens in `data/` nooit aangeraakt worden.
+The tests use Pester 5 and work in a temporary folder (`TestDrive`), so the real data in `data/` is never touched.
 
 ```powershell
-# Eenmalig: Pester 5 installeren (nodig in Windows PowerShell 5.1)
+# Once: install Pester 5 (needed in Windows PowerShell 5.1)
 Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
 
-# Tests uitvoeren (in pwsh of powershell)
+# Run the tests (in pwsh or powershell)
 Import-Module Pester -MinimumVersion 5.0
 Invoke-Pester -Path .\tests -Output Detailed
 
-# Statische codecontrole
+# Static code analysis
 Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
 ```
 
@@ -314,41 +314,41 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
 
-## Voortgang
+## Progress
 
-Een overzicht per versie staat in [CHANGELOG.md](CHANGELOG.md).
+An overview per version is in [CHANGELOG.md](CHANGELOG.md).
 
-### 8 december 2026: basis Gegevensbeheer (MVP 1)
+### 8 December 2026: data management basis (MVP 1)
 
-- Module `ScoutAutomation` opgezet met manifest, `Public/` en `Private/`, volgens de *Strongly Encouraged Development Guidelines* van Microsoft: goedgekeurde werkwoorden, enkelvoudige namen met prefix `Scout`, `[CmdletBinding()]`, `SupportsShouldProcess` (`-WhatIf`, `-Confirm`), parametervalidatie, pipeline-ondersteuning, `-PassThru`, foutmeldingen met vaste foutcodes en comment-based help.
-- Beheer van takken, materiaalartikelen (met gewicht), voorraad en activiteiten, met controles op samenhang (geen voorraad voor een onbekend artikel, geen tak verwijderen die nog aan een activiteit gekoppeld is).
-- Opslag in JSON met een lockbestand tegen gelijktijdig schrijven, een versiecontrole zodat wijzigingen van een andere leider niet stil overschreven worden, en atomisch schrijven (eerst een tijdelijk bestand, dan in één stap vervangen).
-- Configuratie in `config/ScoutAutomation.config.json`, relatieve paden worden omgezet naar volledige paden.
-- Voorbeeld-CSV's en `examples/Initialize-ExampleData.ps1` om snel gegevens in te laden.
-- 89 Pester-tests, getest in PowerShell 7 en Windows PowerShell 5.1. PSScriptAnalyzer geeft geen meldingen.
-- `data/*.json` uit versiebeheer gehaald (`.gitignore`), `data/.gitkeep` toegevoegd.
-- Uitleg van alle keuzes in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
+- Set up the module `ScoutAutomation` with a manifest, `Public/` and `Private/`, following Microsoft's *Strongly Encouraged Development Guidelines*: approved verbs, singular names with the prefix `Scout`, `[CmdletBinding()]`, `SupportsShouldProcess` (`-WhatIf`, `-Confirm`), parameter validation, pipeline support, `-PassThru`, error messages with fixed error codes and comment-based help.
+- Management of branches, material items (with weight), stock and activities, with consistency checks (no stock for an unknown item, no removal of a branch that is still linked to an activity).
+- Storage in JSON with a lock file against simultaneous writes, a version check so another leader's changes are not silently overwritten, and atomic writes (first a temporary file, then replace in one step).
+- Configuration in `config/ScoutAutomation.config.json`, relative paths are converted to full paths.
+- Example CSVs and `examples/Initialize-ExampleData.ps1` to load data quickly.
+- 89 Pester tests, tested in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+- Removed `data/*.json` from version control (`.gitignore`), added `data/.gitkeep`.
+- Explanation of all choices in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
-### 20 december 2026: aanvragen per tak inlezen (begin MVP 2)
+### 20 December 2026: reading requests per branch (start of MVP 2)
 
-- Nieuwe functie `Import-ScoutRequest`: leest de CSV-aanvragen van de takken uit de inbox (`Paths.Inbox` uit de configuratie), een map of één bestand, ook via de pipeline (`Get-ChildItem | Import-ScoutRequest`).
-- Herkent zelf het scheidingsteken (`;` of `,`) en de codering (UTF-8 met of zonder BOM, of Windows-1252), zodat een bestand rechtstreeks uit Excel werkt.
-- Controleert elk bestand tegen de bestaande gegevens: verplichte kolommen, één bestaande tak per bestand, bestaande artikelen zonder dubbels, gehele aantallen van 1 tot 100000, en (optioneel) een bestaande activiteit waaraan de tak deelneemt.
-- Alle problemen van een bestand komen in één foutmelding met regelnummers (foutcode `RequestInvalid`). Een fout bestand houdt de andere niet tegen. De fout bevat het pad, zodat de volgende stap het naar `rejected/` kan verplaatsen.
-- De functie leest enkel en verplaatst nog niets. Archiveren en weigeren komen in de volgende stap (`Invoke-ScoutWorkflow`).
-- Voorbeeldaanvragen in `examples/aanvragen/`.
-- 37 nieuwe Pester-tests, in totaal 126, geslaagd in PowerShell 7 en Windows PowerShell 5.1.
+- New function `Import-ScoutRequest`: reads the branches' CSV requests from the inbox (`Paths.Inbox` in the configuration), a folder or a single file, also through the pipeline (`Get-ChildItem | Import-ScoutRequest`).
+- Recognises the delimiter (`;` or `,`) and the encoding (UTF-8 with or without BOM, or Windows-1252) by itself, so a file straight from Excel works.
+- Checks every file against the existing data: required columns, one existing branch per file, existing items without duplicates, whole quantities from 1 to 100000, and (optionally) an existing activity in which the branch takes part.
+- All problems of a file are combined in one error message with line numbers (error code `RequestInvalid`). A bad file does not stop the others. The error contains the path, so the next step can move the file to `rejected/`.
+- The function only reads and does not move anything yet. Archiving and rejecting follow in the next step (`Invoke-ScoutWorkflow`).
+- Example requests in `examples/aanvragen/`.
+- 37 new Pester tests, 126 in total, passing in PowerShell 7 and Windows PowerShell 5.1.
 
-### 20 december 2026: inbox verwerken, verwerkt en quarantaine (MVP 2 afgerond)
+### 20 December 2026: processing the inbox, archive and quarantine (MVP 2 completed)
 
-- Nieuwe functie `Receive-ScoutRequest`: haalt alle CSV-bestanden uit de inbox, controleert ze en verplaatst ze. Geldige aanvragen gaan naar `archive/` (verwerkt), ongeldige naar `rejected/` (quarantaine) met een bestand `<naam>.reden.txt` dat in gewone taal zegt wat er aangepast moet worden.
-- Verplaatste bestanden krijgen datum en uur vooraan in de naam (`20261221-093000_wouters.csv`), zodat een nieuwe aanvraag van dezelfde tak nooit een oudere overschrijft.
-- Ondersteunt `-WhatIf` en `-Confirm` (`SupportsShouldProcess`): met `-WhatIf` wordt niets verplaatst of aangemaakt.
-- Robuust: een bestand dat nog open staat in Excel blijft in de inbox voor de volgende keer, en als de gedeelde map niet bereikbaar is, stopt de functie met een duidelijke fout in plaats van half te verwerken.
-- Per bestand komt er een resultaat terug (`Status` Processed of Rejected, `Reason`, `Request`), zodat de volgende stap (highest-request rule) enkel de geldige aanvragen gebruikt.
-- `Initialize-ScoutDataStore` maakt nu ook de mappen inbox, archief en quarantaine aan.
-- `Import-ScoutRequest` haalt de tak uit de bestandsnaam als de kolom `Tak` ontbreekt (`Wouters.csv`).
-- 23 nieuwe Pester-tests, in totaal 149, geslaagd in PowerShell 7 en Windows PowerShell 5.1. PSScriptAnalyzer geeft geen meldingen.
+- New function `Receive-ScoutRequest`: takes all CSV files from the inbox, checks them and moves them. Valid requests go to `archive/` (processed), invalid ones to `rejected/` (quarantine) with a file `<name>.reason.txt` that says in plain language what has to be changed.
+- Moved files get the date and time at the start of their name (`20261221-093000_wouters.csv`), so a new request from the same branch never overwrites an older one.
+- Supports `-WhatIf` and `-Confirm` (`SupportsShouldProcess`): with `-WhatIf` nothing is moved or created.
+- Robust: a file that is still open in Excel stays in the inbox for the next time, and if the shared folder is not reachable, the function stops with a clear error instead of processing only half of the files.
+- One result is returned per file (`Status` Processed or Rejected, `Reason`, `Request`), so the next step (highest-request rule) only uses the valid requests.
+- `Initialize-ScoutDataStore` now also creates the inbox, archive and quarantine folders.
+- `Import-ScoutRequest` takes the branch from the file name if the column `Tak` is missing (`Wouters.csv`).
+- 23 new Pester tests, 149 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
 
 ### 22 December 2026: combining requests with the highest-request rule (MVP 3)
 
@@ -359,9 +359,9 @@ Een overzicht per versie staat in [CHANGELOG.md](CHANGELOG.md).
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
 - 11 new Pester tests (overlap, single branch, empty inbox, tie, separate activities, changed quantities), 163 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
-## Referenties
+## References
  
-Externe bronnen (geraadpleegd op: in te vullen voor indiening):
+External sources (consulted on: to be filled in before submission):
  
 - Microsoft. *Register-ScheduledTask*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/register-scheduledtask
 - Microsoft. *Everything you wanted to know about ShouldProcess*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/scripting/learn/deep-dives/everything-about-shouldprocess
@@ -378,10 +378,10 @@ Externe bronnen (geraadpleegd op: in te vullen voor indiening):
 - SQLite. *Appropriate Uses For SQLite*. https://www.sqlite.org/whentouse.html
 - Discord. *Webhook resource*. Discord Developer Documentation. https://discord.com/developers/docs/resources/webhook
  
-Gebruik van AI: bij de opmaak van deze documentatie werd AI-ondersteuning (Claude, Anthropic) gebruikt. De inhoud is gebaseerd op het eigen projectvoorstel en werd door de auteur nagekeken.
+Use of AI: AI support (Claude, Anthropic) was used to write this documentation. The content is based on the author's own project proposal and was reviewed by the author. The documentation, help texts and messages were translated from Dutch to English with AI (Claude).
  
-## Auteur
+## Author
  
 Jelle Schroeven, 3BaTI
-Erasmushogeschool Brussel, Toegepaste Informatica
+Erasmushogeschool Brussel, Applied Computer Science
  

@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Vult de datamap met voorbeeldgegevens om de module uit te proberen.
+    Fills the data folder with example data to try out the module.
 .DESCRIPTION
-    Maakt de opslag aan en leest de voorbeeld-CSV's in deze map in via de pipeline.
-    Bestaande gegevens blijven behouden: dubbele namen geven een foutmelding per record,
-    de rest wordt gewoon toegevoegd. Ondersteunt -WhatIf.
+    Creates the storage and reads the example CSVs in this folder through the pipeline.
+    Existing data is kept: duplicate names give an error per record, the rest is simply
+    added. Supports -WhatIf.
 .EXAMPLE
     .\examples\Initialize-ExampleData.ps1 -WhatIf
 .EXAMPLE

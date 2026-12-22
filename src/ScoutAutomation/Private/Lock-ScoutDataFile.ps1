@@ -1,21 +1,21 @@
 ﻿function Lock-ScoutDataFile {
     <#
     .SYNOPSIS
-        Neemt een exclusieve lock op een gegevensbestand.
+        Takes an exclusive lock on a data file.
     .DESCRIPTION
-        Opent '<bestand>.lock' zonder delen toe te laten (FileShare None). Zolang de
-        stream open is, kan geen ander proces (ook niet op een ander toestel via een
-        gedeelde map) dezelfde lock nemen. Is de lock bezet, dan wordt opnieuw
-        geprobeerd tot de timeout uit de configuratie verstreken is.
+        Opens '<file>.lock' without allowing sharing (FileShare None). As long as the stream
+        is open, no other process (not even on another machine through a shared folder) can
+        take the same lock. If the lock is taken, the function retries until the timeout from
+        the configuration has passed.
 
-        DeleteOnClose ruimt het lockbestand op bij Dispose(). Crasht het proces, dan
-        geeft het besturingssysteem de handle vrij, zodat er geen verweesde lock blijft.
+        DeleteOnClose removes the lock file on Dispose(). If the process crashes, the
+        operating system releases the handle, so no orphaned lock is left behind.
 
-        De aanroeper moet de teruggegeven stream ALTIJD vrijgeven met Dispose(),
-        bij voorkeur in een finally-blok.
+        The caller must ALWAYS release the returned stream with Dispose(), preferably in
+        a finally block.
     .EXAMPLE
         $lock = Lock-ScoutDataFile -Path $path
-        try { <bestand bewerken> } finally { $lock.Dispose() }
+        try { <edit the file> } finally { $lock.Dispose() }
     #>
     [CmdletBinding()]
     [OutputType([System.IO.FileStream])]
@@ -42,15 +42,15 @@
                 [System.IO.FileShare]::None,
                 1,
                 [System.IO.FileOptions]::DeleteOnClose)
-            Write-Verbose "Lock genomen op '$lockPath'."
+            Write-Verbose "Lock taken on '$lockPath'."
             return $stream
         }
         catch [System.IO.IOException] {
             if ((Get-Date) -ge $deadline) {
                 throw (New-ScoutErrorRecord -ErrorId 'DataFileLocked' -Category ResourceBusy -TargetObject $Path -Exception $_.Exception `
-                        -Message "Het gegevensbestand '$Path' is al $TimeoutSeconds seconden in gebruik door een ander proces. Probeer later opnieuw.")
+                        -Message "The data file '$Path' has been in use by another process for $TimeoutSeconds seconds. Try again later.")
             }
-            Write-Verbose "Lock op '$lockPath' is bezet, opnieuw proberen."
+            Write-Verbose "Lock on '$lockPath' is taken, trying again."
             Start-Sleep -Milliseconds 200
         }
     }

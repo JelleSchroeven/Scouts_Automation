@@ -1,12 +1,12 @@
 ﻿function Get-ScoutPropertyValue {
     <#
     .SYNOPSIS
-        Leest een eigenschap van een object, of een standaardwaarde als ze ontbreekt.
+        Reads a property of an object, or returns a default value if it is missing.
     .DESCRIPTION
-        De module draait met Set-StrictMode -Version Latest. Daarin geeft het opvragen van
-        een eigenschap die niet bestaat een fout. Dat is gewenst voor tikfouten in de code,
-        maar een JSON-bestand dat met de hand bewerkt werd, kan een veld missen.
-        Deze functie maakt dat onderscheid expliciet.
+        The module runs with Set-StrictMode -Version Latest, where reading a property that
+        does not exist is an error. That is what we want for typing mistakes in the code, but
+        a JSON file that was edited by hand can miss a field. This function makes that
+        difference explicit.
     .EXAMPLE
         Get-ScoutPropertyValue -InputObject $record -Name 'Description' -Default ''
     #>

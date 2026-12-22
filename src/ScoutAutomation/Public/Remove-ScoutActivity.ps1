@@ -1,21 +1,21 @@
 ﻿function Remove-ScoutActivity {
     <#
     .SYNOPSIS
-        Verwijdert een activiteit.
+        Removes an activity.
     .DESCRIPTION
-        Verwijdert de activiteit uit de lijst. Takken en materiaal blijven bestaan.
+        Removes the activity from the list. Branches and material are kept.
     .PARAMETER Name
-        Naam van de activiteit.
+        Name of the activity.
     .EXAMPLE
         Remove-ScoutActivity -Name 'Testweekend'
     .EXAMPLE
         Get-ScoutActivity | Where-Object EndDate -lt (Get-Date).AddYears(-2) | Remove-ScoutActivity -WhatIf
 
-        Toont welke activiteiten van meer dan twee jaar geleden verwijderd zouden worden.
+        Shows which activities from more than two years ago would be removed.
     .INPUTS
-        Objecten met een eigenschap Name, bijvoorbeeld uit Get-ScoutActivity.
+        Objects with a property Name, for example from Get-ScoutActivity.
     .OUTPUTS
-        Geen.
+        None.
     .LINK
         Get-ScoutActivity
     #>
@@ -43,12 +43,12 @@
         $index = Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name
         if ($index -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ActivityNotFound' -Category ObjectNotFound -TargetObject $Name `
-                        -Message "De activiteit '$Name' bestaat niet."))
+                        -Message "The activity '$Name' does not exist."))
             return
         }
 
         $activityName = $data.Items[$index].Name
-        if ($PSCmdlet.ShouldProcess($activityName, 'Activiteit verwijderen')) {
+        if ($PSCmdlet.ShouldProcess($activityName, 'Remove activity')) {
             $data.Items.RemoveAt($index)
             $changed = $true
         }

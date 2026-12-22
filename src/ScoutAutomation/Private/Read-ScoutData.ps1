@@ -1,13 +1,13 @@
 ﻿function Read-ScoutData {
     <#
     .SYNOPSIS
-        Leest alle records van een gegevenstype uit het JSON-bestand.
+        Reads all records of a data type from its JSON file.
     .DESCRIPTION
-        Geeft een object terug met:
-          Items   : bewerkbare lijst van getypeerde objecten
-          Version : hash van het bestand op het moment van inlezen
-        De versie wordt bij Save-ScoutData teruggegeven om te controleren dat niemand
-        anders het bestand intussen gewijzigd heeft.
+        Returns an object with:
+          Items   : editable list of typed objects
+          Version : hash of the file at the moment of reading
+        The version is passed back to Save-ScoutData to check that nobody else changed
+        the file in the meantime.
     .EXAMPLE
         $data = Read-ScoutData -Entity Item
         $data.Items | Format-Table
@@ -25,10 +25,10 @@
 
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw (New-ScoutErrorRecord -ErrorId 'DataFileNotFound' -Category ObjectNotFound -TargetObject $path `
-                -Message "Het gegevensbestand '$path' bestaat niet. Voer eerst Initialize-ScoutDataStore uit.")
+                -Message "The data file '$path' does not exist. Run Initialize-ScoutDataStore first.")
     }
 
-    Write-Verbose "Gegevens inlezen uit '$path'."
+    Write-Verbose "Reading data from '$path'."
     $version = Get-ScoutFileVersion -Path $path
     $text = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
 
@@ -39,11 +39,11 @@
         }
         catch {
             throw (New-ScoutErrorRecord -ErrorId 'DataFileInvalid' -Category InvalidData -TargetObject $path -Exception $_.Exception `
-                    -Message "Het gegevensbestand '$path' bevat geen geldige JSON: $($_.Exception.Message)")
+                    -Message "The data file '$path' does not contain valid JSON: $($_.Exception.Message)")
         }
 
-        # foreach in plaats van de pipeline: Windows PowerShell 5.1 geeft een JSON-array
-        # als één object door, foreach overloopt de elementen in beide versies correct.
+        # foreach instead of the pipeline: Windows PowerShell 5.1 passes a JSON array on as
+        # one object, foreach walks through the elements correctly in both versions.
         foreach ($record in $parsed) {
             $items.Add((ConvertTo-ScoutObject -Entity $Entity -InputObject $record))
         }

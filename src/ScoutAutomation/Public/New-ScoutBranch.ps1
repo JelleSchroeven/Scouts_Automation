@@ -1,22 +1,22 @@
 ﻿function New-ScoutBranch {
     <#
     .SYNOPSIS
-        Registreert een nieuwe tak.
+        Registers a new branch.
     .DESCRIPTION
-        Voegt een tak toe aan de lijst van takken. Enkel geregistreerde takken kunnen
-        aan een activiteit gekoppeld worden en (later) materiaal aanvragen.
+        Adds a branch to the list of branches. Only registered branches can be linked to an
+        activity and request material.
     .PARAMETER Name
-        Unieke naam van de tak, bijvoorbeeld 'Wouters'.
+        Unique name of the branch, for example 'Wouters'.
     .PARAMETER Description
-        Optionele omschrijving, bijvoorbeeld de leeftijdsgroep.
+        Optional description, for example the age group.
     .EXAMPLE
-        New-ScoutBranch -Name 'Wouters' -Description '8 tot 11 jaar'
+        New-ScoutBranch -Name 'Wouters' -Description '8 to 11 years'
     .EXAMPLE
         'Kapoenen', 'Wouters', 'Jonggivers', 'Givers' | New-ScoutBranch
 
-        Registreert meerdere takken in één keer.
+        Registers several branches at once.
     .INPUTS
-        System.String of objecten met de eigenschappen Name en Description.
+        System.String or objects with the properties Name and Description.
     .OUTPUTS
         ScoutAutomation.Branch
     .LINK
@@ -54,7 +54,7 @@
 
         if ((Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name) -ge 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'BranchAlreadyExists' -Category ResourceExists -TargetObject $Name `
-                        -Message "De tak '$Name' bestaat al."))
+                        -Message "The branch '$Name' already exists."))
             return
         }
 
@@ -63,7 +63,7 @@
                 Description = $Description
             })
 
-        if ($PSCmdlet.ShouldProcess($Name, 'Tak registreren')) {
+        if ($PSCmdlet.ShouldProcess($Name, 'Register branch')) {
             $data.Items.Add($branch)
             $added.Add($branch)
         }

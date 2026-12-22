@@ -1,20 +1,20 @@
 ﻿function Read-ScoutCsvFile {
     <#
     .SYNOPSIS
-        Leest een CSV-bestand van een leider in, ongeacht hoe Excel het bewaard heeft.
+        Reads a CSV file from a leader, however Excel saved it.
     .DESCRIPTION
-        Leiders maken hun aanvraag in Excel. Afhankelijk van de instellingen bewaart Excel:
-          - met ';' (Belgische en Nederlandse landinstellingen) of ',' als scheidingsteken,
-          - als "CSV UTF-8" (met BOM) of als gewone CSV (Windows-1252).
-        Deze functie herkent beide automatisch, zodat de leider daar niets voor moet doen.
+        Leaders make their request in Excel. Depending on the settings, Excel saves:
+          - with ';' (Belgian and Dutch regional settings) or ',' as the delimiter,
+          - as "CSV UTF-8" (with BOM) or as plain CSV (Windows-1252).
+        This function recognises both automatically, so the leader does not have to do anything.
 
-        Lege regels worden overgeslagen. Elke rij krijgt het regelnummer uit het bestand
-        (LineNumber, de kopregel is regel 1), zodat foutmeldingen naar de juiste regel wijzen.
+        Empty lines are skipped. Every row gets its line number from the file (LineNumber, the
+        header is line 1), so error messages point to the right line.
     .OUTPUTS
-        Een object met Headers (kolomnamen), Delimiter, DuplicateHeader (naam van een kolom
-        die twee keer in de kopregel staat, anders leeg) en Rows (de ingelezen rijen).
-        Een dubbele kolom wordt teruggegeven in plaats van een fout te gooien, zodat
-        ConvertTo-ScoutRequest ze samen met de andere problemen kan melden.
+        An object with Headers (column names), Delimiter, DuplicateHeader (name of a column
+        that appears twice in the header, otherwise empty) and Rows (the rows that were read).
+        A duplicate column is returned instead of throwing an error, so ConvertTo-ScoutRequest
+        can report it together with the other problems.
     .EXAMPLE
         $csv = Read-ScoutCsvFile -Path .\inbox\wouters.csv
         $csv.Rows | Format-Table
@@ -29,8 +29,8 @@
 
     $bytes = [System.IO.File]::ReadAllBytes($Path)
 
-    # Codering bepalen: BOM = UTF-8. Zonder BOM eerst strikt als UTF-8 proberen,
-    # lukt dat niet, dan is het een "gewone" Excel-CSV in Windows-1252 (é, ü, ...).
+    # Determine the encoding: BOM = UTF-8. Without a BOM, first try strict UTF-8. If that
+    # fails, it is a "plain" Excel CSV in Windows-1252 (é, ü, ...).
     $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
     if ($hasBom) {
         $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
@@ -45,7 +45,7 @@
         }
     }
 
-    # Niet-lege regels bijhouden met hun regelnummer.
+    # Keep the non-empty lines with their line number.
     $lines = $text -split '\r?\n'
     $numbered = [System.Collections.Generic.List[object]]::new()
     for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -58,7 +58,7 @@
         return [pscustomobject]@{ Headers = @(); Delimiter = ','; DuplicateHeader = ''; Rows = @() }
     }
 
-    # Scheidingsteken: het teken dat het vaakst in de kopregel voorkomt.
+    # Delimiter: the character that appears most often in the header.
     $headerLine = $numbered[0].Text
     $delimiter = ','
     $best = 0
@@ -71,15 +71,15 @@
     }
 
     $headers = @($headerLine.Split($delimiter[0]) | ForEach-Object { $_.Trim().Trim('"').Trim() })
-    # Een lege kolomnaam (bijvoorbeeld door een ';' op het einde van de regel) krijgt een
-    # vaste naam, want ConvertFrom-Csv aanvaardt geen lege kolomnamen.
+    # An empty column name (for example because of a ';' at the end of the line) gets a
+    # fixed name, because ConvertFrom-Csv does not accept empty column names.
     for ($i = 0; $i -lt $headers.Count; $i++) {
         if (-not $headers[$i]) {
-            $headers[$i] = "Kolom$($i + 1)"
+            $headers[$i] = "Column$($i + 1)"
         }
     }
-    # Geen Select-Object -First: dat geeft in Windows PowerShell 5.1 een interne
-    # StopUpstreamCommandsException die in -ErrorVariable van de aanroeper terechtkomt.
+    # No Select-Object -First: in Windows PowerShell 5.1 it causes an internal
+    # StopUpstreamCommandsException that ends up in the caller's -ErrorVariable.
     $duplicates = @($headers | Group-Object | Where-Object Count -gt 1)
     if ($duplicates.Count -gt 0) {
         return [pscustomobject]@{ Headers = $headers; Delimiter = $delimiter; DuplicateHeader = $duplicates[0].Name; Rows = @() }
@@ -88,8 +88,8 @@
     $rows = [System.Collections.Generic.List[object]]::new()
     if ($numbered.Count -gt 1) {
         $dataLines = @($numbered | Select-Object -Skip 1)
-        # Elke regel apart omzetten met de kopregel als -Header: zo blijft het regelnummer
-        # zeker bij de juiste rij, ook als een regel enkel scheidingstekens bevat.
+        # Convert each line separately with the header as -Header: that way the line number
+        # always stays with the right row, even if a line only contains delimiters.
         foreach ($line in $dataLines) {
             $parsed = @(ConvertFrom-Csv -InputObject $line.Text -Delimiter $delimiter -Header $headers)
             if ($parsed.Count -eq 0) {

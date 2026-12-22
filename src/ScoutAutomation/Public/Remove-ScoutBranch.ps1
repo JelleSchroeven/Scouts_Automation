@@ -1,21 +1,21 @@
 ﻿function Remove-ScoutBranch {
     <#
     .SYNOPSIS
-        Verwijdert een tak.
+        Removes a branch.
     .DESCRIPTION
-        Een tak die nog aan een activiteit gekoppeld is, wordt niet verwijderd. Haal de
-        tak eerst uit die activiteiten met Set-ScoutActivity, zodat er nooit een
-        activiteit verwijst naar een tak die niet meer bestaat.
+        A branch that is still linked to an activity is not removed. First take the branch out
+        of those activities with Set-ScoutActivity, so an activity never refers to a branch
+        that no longer exists.
     .PARAMETER Name
-        Naam van de tak.
+        Name of the branch.
     .EXAMPLE
         Remove-ScoutBranch -Name 'Jins'
     .EXAMPLE
         Get-ScoutBranch -Name 'Test*' | Remove-ScoutBranch -WhatIf
     .INPUTS
-        Objecten met een eigenschap Name, bijvoorbeeld uit Get-ScoutBranch.
+        Objects with a property Name, for example from Get-ScoutBranch.
     .OUTPUTS
-        Geen.
+        None.
     .LINK
         Get-ScoutBranch
     .LINK
@@ -46,7 +46,7 @@
         $index = Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name
         if ($index -lt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'BranchNotFound' -Category ObjectNotFound -TargetObject $Name `
-                        -Message "De tak '$Name' bestaat niet."))
+                        -Message "The branch '$Name' does not exist."))
             return
         }
 
@@ -54,11 +54,11 @@
         $usedBy = @($activities | Where-Object { $_.Branches -contains $branchName } | ForEach-Object { $_.Name })
         if ($usedBy.Count -gt 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'BranchInUse' -Category ResourceBusy -TargetObject $branchName `
-                        -Message "De tak '$branchName' is nog gekoppeld aan: $($usedBy -join ', '). Haal de tak eerst uit die activiteiten."))
+                        -Message "The branch '$branchName' is still linked to: $($usedBy -join ', '). Take the branch out of those activities first."))
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($branchName, 'Tak verwijderen')) {
+        if ($PSCmdlet.ShouldProcess($branchName, 'Remove branch')) {
             $data.Items.RemoveAt($index)
             $changed = $true
         }

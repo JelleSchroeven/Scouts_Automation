@@ -1,29 +1,29 @@
 ﻿function Get-ScoutItem {
     <#
     .SYNOPSIS
-        Haalt materiaalartikelen uit de catalogus op.
+        Gets material items from the catalogue.
     .DESCRIPTION
-        Geeft de artikelen uit de catalogus terug, met hun categorie, gewicht per stuk en
-        eenheid. Zonder parameters worden alle artikelen getoond. Met -Name en -Category
-        kan gefilterd worden, wildcards (* en ?) zijn toegelaten.
+        Returns the items in the catalogue, with their category, weight per piece and unit.
+        Without parameters all items are shown. -Name and -Category filter the result,
+        wildcards (* and ?) are allowed.
     .PARAMETER Name
-        Naam van het artikel. Wildcards zijn toegelaten. Hoofdletterongevoelig.
+        Name of the item. Wildcards are allowed. Case-insensitive.
     .PARAMETER Category
-        Enkel artikelen uit deze categorie. Wildcards zijn toegelaten.
+        Only items in this category. Wildcards are allowed.
     .EXAMPLE
         Get-ScoutItem
 
-        Toont de volledige catalogus.
+        Shows the full catalogue.
     .EXAMPLE
         Get-ScoutItem -Name 'Tent*'
 
-        Toont alle artikelen waarvan de naam met 'Tent' begint.
+        Shows all items with a name that starts with 'Tent'.
     .EXAMPLE
         Get-ScoutItem -Category Keuken | Measure-Object -Property WeightKg -Sum
 
-        Berekent het totale gewicht van één stuk van elk keukenartikel.
+        Calculates the total weight of one piece of every kitchen item.
     .INPUTS
-        System.String. Namen kunnen via de pipeline doorgegeven worden.
+        System.String. Names can be passed through the pipeline.
     .OUTPUTS
         ScoutAutomation.Item
     .LINK
@@ -73,10 +73,10 @@
             $found = @($items | Where-Object { $_.Name -like $pattern })
             $found
 
-            # Een exacte naam die niet bestaat is een fout, een zoekpatroon zonder resultaat niet.
+            # An exact name that does not exist is an error, a search pattern without results is not.
             if ($found.Count -eq 0 -and -not [WildcardPattern]::ContainsWildcardCharacters($pattern)) {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ItemNotFound' -Category ObjectNotFound -TargetObject $pattern `
-                            -Message "Het artikel '$pattern' bestaat niet in de catalogus."))
+                            -Message "The item '$pattern' does not exist in the catalogue."))
             }
         }
     }

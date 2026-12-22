@@ -1,26 +1,26 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 <#
-    Pester-tests voor het verwerken van de inbox (Receive-ScoutRequest): geldige aanvragen
-    naar de map met verwerkte aanvragen, ongeldige naar quarantaine met een reden.
+    Pester tests for processing the inbox (Receive-ScoutRequest): valid requests go to the
+    folder with processed requests, invalid ones to quarantine with a reason.
 
-    Uitvoeren vanuit de root van de repository:
+    Run from the repository root:
         Invoke-Pester -Path .\tests -Output Detailed
 
-    Elke test werkt in een eigen map in TestDrive met eigen inbox, archief en quarantaine,
-    die de gedeelde SMB-share nabootsen. De echte mappen worden nooit aangeraakt.
+    Every test works in its own folder in TestDrive with its own inbox, archive and
+    quarantine, which imitate the shared SMB folder. The real folders are never touched.
 #>
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
-    Justification = 'Pester: variabelen uit BeforeEach worden in It-blokken gebruikt.')]
+    Justification = 'Pester: variables from BeforeEach are used in It blocks.')]
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-    Justification = 'Testhulpfuncties die enkel in TestDrive werken.')]
+    Justification = 'Test helpers that only work in TestDrive.')]
 param()
 
 BeforeAll {
     $modulePath = "$PSScriptRoot/../src/ScoutAutomation/ScoutAutomation.psd1"
     Import-Module -Name $modulePath -Force
 
-    # Maakt een configuratie met data, inbox, archief en quarantaine en vult de gegevens.
-    # Geeft een object terug met de volledige paden van de mappen.
+    # Creates a configuration with data, inbox, archive and quarantine and fills the data.
+    # Returns an object with the full paths of the folders.
     function New-TestShare {
         param(
             [switch] $SkipInitialize
@@ -67,9 +67,9 @@ AfterAll {
     Remove-Module -Name ScoutAutomation -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Initialize-ScoutDataStore: mappen voor de aanvragen' {
+Describe 'Initialize-ScoutDataStore: folders for the requests' {
 
-    It 'maakt inbox, verwerkt en quarantaine aan' {
+    It 'creates the inbox, archive and quarantine' {
         $share = New-TestShare
 
         $share.Inbox | Should -Exist
@@ -77,7 +77,7 @@ Describe 'Initialize-ScoutDataStore: mappen voor de aanvragen' {
         $share.Rejected | Should -Exist
     }
 
-    It 'maakt de mappen niet aan met -WhatIf' {
+    It 'does not create the folders with -WhatIf' {
         $share = New-TestShare -SkipInitialize
 
         Initialize-ScoutDataStore -WhatIf
@@ -94,7 +94,7 @@ Describe 'Receive-ScoutRequest' {
         $share = New-TestShare
     }
 
-    It 'verplaatst een geldige aanvraag naar verwerkt en geeft ze terug' {
+    It 'moves a valid request to the archive and returns it' {
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
 
         $result = Receive-ScoutRequest
@@ -114,38 +114,38 @@ Describe 'Receive-ScoutRequest' {
         $result.Request.SourcePath | Should -Be $archived[0].FullName
     }
 
-    It 'zet een ongeldige aanvraag in quarantaine met een redenbestand' {
+    It 'puts an invalid request in quarantine with a reason file' {
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'pioniers.csv' -Line 'Tak;Artikel;Aantal', 'Pioniers;Springkasteel;1'
 
         $result = Receive-ScoutRequest -WarningAction SilentlyContinue
 
         $result.Status | Should -Be 'Rejected'
         $result.Request | Should -BeNullOrEmpty
-        $result.Reason | Should -BeLike "*tak 'Pioniers' bestaat niet*"
-        $result.Reason | Should -BeLike "*'Springkasteel' staat niet in de catalogus*"
+        $result.Reason | Should -BeLike "*branch 'Pioniers' does not exist*"
+        $result.Reason | Should -BeLike "*'Springkasteel' is not in the catalogue*"
 
         Get-ChildItem -Path $share.Inbox | Should -HaveCount 0
         Get-ChildItem -Path $share.Archive | Should -HaveCount 0
         $quarantined = Get-ChildItem -Path $share.Rejected -Filter '*.csv'
         $quarantined | Should -HaveCount 1
-        $reasonFile = "$($quarantined.FullName).reden.txt"
+        $reasonFile = "$($quarantined.FullName).reason.txt"
         $reasonFile | Should -Exist
         $reasonText = Get-Content -Path $reasonFile -Raw -Encoding UTF8
         $reasonText | Should -BeLike '*pioniers.csv*'
-        $reasonText | Should -BeLike "*'Springkasteel' staat niet in de catalogus*"
+        $reasonText | Should -BeLike "*'Springkasteel' is not in the catalogue*"
     }
 
-    It 'meldt een geweigerde aanvraag met een waarschuwing' {
+    It 'reports a rejected request with a warning' {
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'fout.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;veel'
 
         $warnings = $null
         $null = Receive-ScoutRequest -WarningVariable warnings -WarningAction SilentlyContinue
 
         $warnings | Should -HaveCount 1
-        "$warnings" | Should -BeLike "*fout.csv*quarantaine*"
+        "$warnings" | Should -BeLike "*fout.csv*quarantine*"
     }
 
-    It 'verwerkt goede en foute bestanden in één keer' {
+    It 'processes good and bad files in one run' {
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'Jonggivers.csv' -Line 'Artikel;Aantal', 'Tent 6p;4'
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'fout.csv' -Line 'Tak;Artikel', 'Wouters;Schild'
@@ -160,7 +160,7 @@ Describe 'Receive-ScoutRequest' {
         Get-ChildItem -Path $share.Rejected -Filter '*.csv' | Should -HaveCount 1
     }
 
-    It 'verplaatst en maakt niets aan met -WhatIf' {
+    It 'moves and creates nothing with -WhatIf' {
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'fout.csv' -Line 'Tak;Artikel;Aantal', 'Pioniers;Schild;6'
 
@@ -172,19 +172,19 @@ Describe 'Receive-ScoutRequest' {
         Get-ChildItem -Path $share.Rejected | Should -HaveCount 0
     }
 
-    It 'doet niets bij een lege inbox' {
+    It 'does nothing for an empty inbox' {
         { Receive-ScoutRequest -ErrorAction Stop } | Should -Not -Throw
         Receive-ScoutRequest | Should -BeNullOrEmpty
     }
 
-    It 'laat bestanden die geen CSV zijn in de inbox staan' {
-        Set-Content -Path (Join-Path $share.Inbox 'leesmij.txt') -Value 'geen aanvraag'
+    It 'leaves files that are not CSV in the inbox' {
+        Set-Content -Path (Join-Path $share.Inbox 'leesmij.txt') -Value 'not a request'
 
         Receive-ScoutRequest | Should -BeNullOrEmpty
         Join-Path $share.Inbox 'leesmij.txt' | Should -Exist
     }
 
-    It 'laat een bestand dat nog open staat in de inbox staan' {
+    It 'leaves a file that is still open in the inbox' {
         $path = New-TestRequestFile -Folder $share.Inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
         $stream = [System.IO.File]::Open($path, 'Open', 'ReadWrite', 'None')
         try {
@@ -196,12 +196,12 @@ Describe 'Receive-ScoutRequest' {
         }
 
         $results | Should -BeNullOrEmpty
-        "$warnings" | Should -BeLike '*in gebruik*'
+        "$warnings" | Should -BeLike '*in use*'
         $path | Should -Exist
         Get-ChildItem -Path $share.Rejected | Should -HaveCount 0
     }
 
-    It 'overschrijft nooit een eerder verwerkt bestand met dezelfde naam' {
+    It 'never overwrites an earlier processed file with the same name' {
         Mock -ModuleName ScoutAutomation -CommandName Get-Date -MockWith { [datetime]'2026-12-21 09:30:00' }
         $null = New-Item -Path (Join-Path $share.Archive '20261221-093000_wouters.csv') -ItemType File
         $null = New-TestRequestFile -Folder $share.Inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
@@ -212,13 +212,13 @@ Describe 'Receive-ScoutRequest' {
         Get-ChildItem -Path $share.Archive | Should -HaveCount 2
     }
 
-    It 'stopt met een fout als de inbox niet bereikbaar is' {
+    It 'stops with an error if the inbox is not reachable' {
         Remove-Item -Path $share.Inbox -Recurse
 
         { Receive-ScoutRequest } | Should -Throw -ErrorId 'FolderNotFound,Receive-ScoutRequest'
     }
 
-    It 'verwerkt de voorbeeldaanvragen uit examples/aanvragen' {
+    It 'processes the example requests from examples/aanvragen' {
         $null = New-ScoutItem -Name 'Seinvlag' -WeightKg 0.3
         $null = New-ScoutItem -Name 'Bijl' -WeightKg 1.8
         $null = New-ScoutItem -Name 'Kookpot 20L' -WeightKg 4
@@ -233,9 +233,9 @@ Describe 'Receive-ScoutRequest' {
     }
 }
 
-Describe 'Receive-ScoutRequest: configuratie' {
+Describe 'Receive-ScoutRequest: configuration' {
 
-    It 'stopt met een fout als de quarantainemap niet ingesteld is' {
+    It 'stops with an error if the quarantine folder is not configured' {
         $root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().Guid)
         $null = New-Item -Path $root -ItemType Directory
         $configPath = Join-Path -Path $root -ChildPath 'config.json'

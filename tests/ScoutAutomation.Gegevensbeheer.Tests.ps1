@@ -1,26 +1,26 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 <#
-    Pester-tests voor het onderdeel Gegevensbeheer (MVP 1): configuratie, opslag,
-    takken, materiaalartikelen, voorraad en activiteiten.
+    Pester tests for the data management part (MVP 1): configuration, storage, branches,
+    material items, stock and activities.
 
-    Uitvoeren vanuit de root van de repository:
+    Run from the repository root:
         Invoke-Pester -Path .\tests -Output Detailed
 
-    Elke test werkt in een eigen, lege datamap in TestDrive (een tijdelijke map die
-    Pester na de test opruimt). De echte gegevens in data/ worden nooit aangeraakt.
+    Every test works in its own empty data folder in TestDrive (a temporary folder that
+    Pester cleans up after the test). The real data in data/ is never touched.
 #>
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
-    Justification = 'Pester: variabelen uit BeforeEach en BeforeDiscovery worden in It-blokken gebruikt.')]
+    Justification = 'Pester: variables from BeforeEach and BeforeDiscovery are used in It blocks.')]
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-    Justification = 'Testhulpfunctie die enkel in TestDrive werkt.')]
+    Justification = 'Test helper that only works in TestDrive.')]
 param()
 
 BeforeAll {
     $modulePath = "$PSScriptRoot/../src/ScoutAutomation/ScoutAutomation.psd1"
     Import-Module -Name $modulePath -Force
 
-    # Maakt een nieuwe configuratie met een lege datamap en laadt die.
-    # Geeft het pad naar de datamap terug.
+    # Creates a new configuration with an empty data folder and loads it.
+    # Returns the path to the data folder.
     function New-TestDataStore {
         param(
             [switch] $SkipInitialize
@@ -47,12 +47,12 @@ AfterAll {
     Remove-Module -Name ScoutAutomation -Force -ErrorAction SilentlyContinue
 }
 
-# Publieke functies geven fouten door met $PSCmdlet.ThrowTerminatingError(). PowerShell plakt
-# daarbij de naam van de functie achter de ErrorId: 'ConfigurationNotFound,Import-ScoutConfiguration'.
-# -ErrorId vergelijkt exact, dus de tests verwachten die volledige FullyQualifiedErrorId.
+# Public functions report errors with $PSCmdlet.ThrowTerminatingError(). PowerShell then
+# adds the function name to the ErrorId: 'ConfigurationNotFound,Import-ScoutConfiguration'.
+# -ErrorId compares exactly, so the tests expect that full FullyQualifiedErrorId.
 Describe 'Import-ScoutConfiguration' {
 
-    It 'zet relatieve paden om naar volledige paden' {
+    It 'converts relative paths to full paths' {
         $dataPath = New-TestDataStore
 
         $config = Get-ScoutConfiguration
@@ -61,28 +61,28 @@ Describe 'Import-ScoutConfiguration' {
         $config.Storage.LockTimeoutSeconds | Should -Be 1
     }
 
-    It 'weigert een bestand dat niet bestaat' {
+    It 'rejects a file that does not exist' {
         { Import-ScoutConfiguration -Path (Join-Path $TestDrive 'bestaat-niet.json') } |
             Should -Throw -ErrorId 'ConfigurationNotFound,Import-ScoutConfiguration'
     }
 
-    It 'weigert een configuratie zonder datamap' {
+    It 'rejects a configuration without a data folder' {
         $path = Join-Path $TestDrive 'zonder-data.json'
         '{ "Truck": { "MaxLoadKg": 1000 } }' | Set-Content -Path $path
 
         { Import-ScoutConfiguration -Path $path } | Should -Throw -ErrorId 'ConfigurationInvalid,Import-ScoutConfiguration'
     }
 
-    It 'weigert een ongeldige laadcapaciteit' {
+    It 'rejects an invalid load capacity' {
         $path = Join-Path $TestDrive 'capaciteit.json'
         '{ "Paths": { "Data": "./data" }, "Truck": { "MaxLoadKg": 0 } }' | Set-Content -Path $path
 
         { Import-ScoutConfiguration -Path $path } | Should -Throw -ExpectedMessage '*MaxLoadKg*'
     }
 
-    It 'weigert een bestand met ongeldige JSON' {
+    It 'rejects a file with invalid JSON' {
         $path = Join-Path $TestDrive 'kapot.json'
-        '{ dit is geen json' | Set-Content -Path $path
+        '{ this is not json' | Set-Content -Path $path
 
         { Import-ScoutConfiguration -Path $path } | Should -Throw -ErrorId 'ConfigurationInvalid,Import-ScoutConfiguration'
     }
@@ -90,7 +90,7 @@ Describe 'Import-ScoutConfiguration' {
 
 Describe 'Initialize-ScoutDataStore' {
 
-    It 'maakt de datamap en vier lege gegevensbestanden aan' {
+    It 'creates the data folder and four empty data files' {
         $dataPath = New-TestDataStore
 
         foreach ($file in 'branches.json', 'catalog.json', 'stock.json', 'activities.json') {
@@ -100,7 +100,7 @@ Describe 'Initialize-ScoutDataStore' {
         }
     }
 
-    It 'maakt niets aan met -WhatIf' {
+    It 'creates nothing with -WhatIf' {
         $dataPath = New-TestDataStore -SkipInitialize
 
         Initialize-ScoutDataStore -WhatIf
@@ -108,7 +108,7 @@ Describe 'Initialize-ScoutDataStore' {
         $dataPath | Should -Not -Exist
     }
 
-    It 'overschrijft bestaande gegevens niet' {
+    It 'does not overwrite existing data' {
         $null = New-TestDataStore
         $null = New-ScoutBranch -Name 'Wouters'
 
@@ -117,27 +117,27 @@ Describe 'Initialize-ScoutDataStore' {
         Get-ScoutBranch | Should -HaveCount 1
     }
 
-    It 'geeft een duidelijke fout als de opslag nog niet aangemaakt is' {
+    It 'gives a clear error if the storage has not been created yet' {
         $null = New-TestDataStore -SkipInitialize
 
         { Get-ScoutItem } | Should -Throw -ErrorId 'DataFileNotFound,Get-ScoutItem'
     }
 }
 
-Describe 'Takken' {
+Describe 'Branches' {
 
     BeforeEach {
         $null = New-TestDataStore
     }
 
-    It 'registreert takken via de pipeline' {
+    It 'registers branches through the pipeline' {
         'Kapoenen', 'Wouters', 'Jonggivers' | New-ScoutBranch | Should -HaveCount 3
 
         Get-ScoutBranch | Should -HaveCount 3
         (Get-ScoutBranch -Name 'Wouters').PSObject.TypeNames | Should -Contain 'ScoutAutomation.Branch'
     }
 
-    It 'weigert een dubbele tak, ook met andere hoofdletters' {
+    It 'rejects a duplicate branch, even with different casing' {
         $null = New-ScoutBranch -Name 'Wouters'
 
         $null = New-ScoutBranch -Name 'WOUTERS' -ErrorAction SilentlyContinue -ErrorVariable err
@@ -147,15 +147,15 @@ Describe 'Takken' {
         Get-ScoutBranch | Should -HaveCount 1
     }
 
-    It 'past de omschrijving aan met Set-ScoutBranch' {
+    It 'changes the description with Set-ScoutBranch' {
         $null = New-ScoutBranch -Name 'Wouters'
 
-        Set-ScoutBranch -Name 'wouters' -Description '8 tot 11 jaar'
+        Set-ScoutBranch -Name 'wouters' -Description '8 to 11 years'
 
-        (Get-ScoutBranch -Name 'Wouters').Description | Should -Be '8 tot 11 jaar'
+        (Get-ScoutBranch -Name 'Wouters').Description | Should -Be '8 to 11 years'
     }
 
-    It 'verwijdert geen tak die nog aan een activiteit gekoppeld is' {
+    It 'does not remove a branch that is still linked to an activity' {
         $null = New-ScoutBranch -Name 'Wouters'
         $null = New-ScoutActivity -Name 'Weekend' -StartDate '2027-03-05' -EndDate '2027-03-07' -Branch 'Wouters'
 
@@ -165,7 +165,7 @@ Describe 'Takken' {
         Get-ScoutBranch | Should -HaveCount 1
     }
 
-    It 'geeft een fout voor een onbekende naam, maar niet voor een leeg zoekpatroon' {
+    It 'gives an error for an unknown name, but not for a search pattern without results' {
         Get-ScoutBranch -Name 'Bestaat niet' -ErrorAction SilentlyContinue -ErrorVariable err
         $err | Should -HaveCount 1
 
@@ -174,14 +174,14 @@ Describe 'Takken' {
     }
 }
 
-Describe 'Materiaalartikelen' {
+Describe 'Material items' {
 
     BeforeEach {
         $dataPath = New-TestDataStore
         $catalogPath = Join-Path $dataPath 'catalog.json'
     }
 
-    It 'leest een catalogus in uit een CSV met Nederlandse kolomnamen' {
+    It 'reads a catalogue from a CSV with Dutch column names' {
         $csv = Join-Path $TestDrive 'catalogus.csv'
         @(
             'Artikel;Categorie;GewichtKg;Eenheid'
@@ -199,17 +199,17 @@ Describe 'Materiaalartikelen' {
         $flag.Unit | Should -Be 'stuk'
     }
 
-    It 'slaat één artikel op als JSON-array (ook in Windows PowerShell 5.1)' {
+    It 'saves one item as a JSON array (also in Windows PowerShell 5.1)' {
         $null = New-ScoutItem -Name 'Schild' -WeightKg 1.2
 
         (Get-Content -Path $catalogPath -Raw).TrimStart() | Should -BeLike '`[*'
     }
 
-    It 'weigert een negatief gewicht' {
+    It 'rejects a negative weight' {
         { New-ScoutItem -Name 'Schild' -WeightKg -1 } | Should -Throw
     }
 
-    It 'slaat de andere artikelen op als er één dubbel is' {
+    It 'saves the other items if one is a duplicate' {
         $null = New-ScoutItem -Name 'Schild' -WeightKg 1.2
 
         $items = @(
@@ -224,7 +224,7 @@ Describe 'Materiaalartikelen' {
         (Get-ScoutItem -Name 'Schild').WeightKg | Should -Be 1.2
     }
 
-    It 'wijzigt enkel de opgegeven eigenschappen' {
+    It 'changes only the given properties' {
         $null = New-ScoutItem -Name 'Tent 6p' -Category 'Kampeermateriaal' -WeightKg 18.5
 
         Set-ScoutItem -Name 'Tent 6p' -WeightKg 21
@@ -234,7 +234,7 @@ Describe 'Materiaalartikelen' {
         $tent.Category | Should -Be 'Kampeermateriaal'
     }
 
-    It 'wijzigt niets met -WhatIf' {
+    It 'changes nothing with -WhatIf' {
         $null = New-ScoutItem -Name 'Tent 6p' -WeightKg 18.5
         $before = (Get-FileHash -Path $catalogPath).Hash
 
@@ -244,7 +244,7 @@ Describe 'Materiaalartikelen' {
         (Get-FileHash -Path $catalogPath).Hash | Should -Be $before
     }
 
-    It 'filtert met wildcards en op categorie' {
+    It 'filters with wildcards and by category' {
         $null = @(
             [pscustomobject]@{ Name = 'Tent 6p'; Category = 'Kampeermateriaal'; WeightKg = 18.5 }
             [pscustomobject]@{ Name = 'Tent 4p'; Category = 'Kampeermateriaal'; WeightKg = 12 }
@@ -255,7 +255,7 @@ Describe 'Materiaalartikelen' {
         Get-ScoutItem -Category 'Keuken' | Should -HaveCount 1
     }
 
-    It 'verwijdert geen artikel met voorraad zonder -Force' {
+    It 'does not remove an item with stock without -Force' {
         $null = New-ScoutItem -Name 'Schild' -WeightKg 1.2
         Set-ScoutStock -ItemName 'Schild' -Quantity 6
 
@@ -265,7 +265,7 @@ Describe 'Materiaalartikelen' {
         Get-ScoutItem | Should -HaveCount 1
     }
 
-    It 'verwijdert artikel en voorraad samen met -Force' {
+    It 'removes an item together with its stock with -Force' {
         $null = New-ScoutItem -Name 'Schild' -WeightKg 1.2
         Set-ScoutStock -ItemName 'Schild' -Quantity 6
 
@@ -276,7 +276,7 @@ Describe 'Materiaalartikelen' {
     }
 }
 
-Describe 'Voorraad' {
+Describe 'Stock' {
 
     BeforeEach {
         $dataPath = New-TestDataStore
@@ -285,14 +285,14 @@ Describe 'Voorraad' {
         $null = New-ScoutItem -Name 'Tent 6p' -WeightKg 18.5
     }
 
-    It 'weigert voorraad voor een onbekend artikel' {
+    It 'rejects stock for an unknown item' {
         Set-ScoutStock -ItemName 'Kano' -Quantity 2 -ErrorAction SilentlyContinue -ErrorVariable err
 
         $err[0].FullyQualifiedErrorId | Should -BeLike 'ItemNotFound*'
         Get-ScoutStock | Should -HaveCount 0
     }
 
-    It 'stelt de voorraad in en past ze daarna aan' {
+    It 'sets the stock and then adjusts it' {
         Set-ScoutStock -ItemName 'Schild' -Quantity 6
         $result = Set-ScoutStock -ItemName 'Schild' -Adjustment -2 -PassThru
 
@@ -300,13 +300,13 @@ Describe 'Voorraad' {
         (Get-ScoutStock -ItemName 'Schild').Quantity | Should -Be 4
     }
 
-    It 'neemt de schrijfwijze uit de catalogus over' {
+    It 'uses the spelling from the catalogue' {
         Set-ScoutStock -ItemName 'schild' -Quantity 1
 
         (Get-ScoutStock).ItemName | Should -BeExactly 'Schild'
     }
 
-    It 'laat de voorraad nooit negatief worden' {
+    It 'never lets the stock become negative' {
         Set-ScoutStock -ItemName 'Schild' -Quantity 2
         $before = (Get-FileHash -Path $stockPath).Hash
 
@@ -316,7 +316,7 @@ Describe 'Voorraad' {
         (Get-FileHash -Path $stockPath).Hash | Should -Be $before
     }
 
-    It 'toont artikelen zonder voorraadregel met -IncludeMissing' {
+    It 'shows items without a stock record with -IncludeMissing' {
         Set-ScoutStock -ItemName 'Schild' -Quantity 6
 
         Get-ScoutStock | Should -HaveCount 1
@@ -325,7 +325,7 @@ Describe 'Voorraad' {
         ($all | Where-Object ItemName -eq 'Tent 6p').Quantity | Should -Be 0
     }
 
-    It 'verwerkt een inventarislijst via de pipeline in één schrijfactie' {
+    It 'processes a stocktake list through the pipeline in one write action' {
         @(
             [pscustomobject]@{ Artikel = 'Schild'; Aantal = 8 }
             [pscustomobject]@{ Artikel = 'Tent 6p'; Aantal = 3 }
@@ -336,14 +336,14 @@ Describe 'Voorraad' {
     }
 }
 
-Describe 'Activiteiten' {
+Describe 'Activities' {
 
     BeforeEach {
         $null = New-TestDataStore
         $null = 'Wouters', 'Jonggivers', 'Givers' | New-ScoutBranch
     }
 
-    It 'registreert een activiteit en bewaart de datums correct' {
+    It 'registers an activity and stores the dates correctly' {
         $null = New-ScoutActivity -Name 'Zomerkamp 2027' -StartDate '2027-07-21' -EndDate '2027-07-31' -Branch 'wouters', 'Jonggivers'
 
         $camp = Get-ScoutActivity -Name 'Zomerkamp 2027'
@@ -352,20 +352,20 @@ Describe 'Activiteiten' {
         $camp.Branches | Should -Be @('Wouters', 'Jonggivers')
     }
 
-    It 'weigert een einddatum voor de startdatum' {
+    It 'rejects an end date before the start date' {
         New-ScoutActivity -Name 'Fout' -StartDate '2027-07-31' -EndDate '2027-07-21' -Branch 'Wouters' -ErrorAction SilentlyContinue -ErrorVariable err
 
         $err[0].FullyQualifiedErrorId | Should -BeLike 'ActivityInvalidPeriod*'
         Get-ScoutActivity | Should -HaveCount 0
     }
 
-    It 'weigert een onbekende tak' {
+    It 'rejects an unknown branch' {
         New-ScoutActivity -Name 'Weekend' -StartDate '2027-03-05' -EndDate '2027-03-07' -Branch 'Pioniers' -ErrorAction SilentlyContinue -ErrorVariable err
 
         $err[0].FullyQualifiedErrorId | Should -BeLike 'BranchNotFound*'
     }
 
-    It 'vervangt de takken met Set-ScoutActivity' {
+    It 'replaces the branches with Set-ScoutActivity' {
         $null = New-ScoutActivity -Name 'Weekend' -StartDate '2027-03-05' -EndDate '2027-03-07' -Branch 'Wouters'
 
         Set-ScoutActivity -Name 'Weekend' -Branch 'Givers', 'Jonggivers'
@@ -373,7 +373,7 @@ Describe 'Activiteiten' {
         (Get-ScoutActivity -Name 'Weekend').Branches | Should -Be @('Givers', 'Jonggivers')
     }
 
-    It 'filtert op tak en op komende activiteiten' {
+    It 'filters by branch and by upcoming activities' {
         $null = New-ScoutActivity -Name 'Oud weekend' -StartDate '2020-03-05' -EndDate '2020-03-07' -Branch 'Wouters'
         $null = New-ScoutActivity -Name 'Zomerkamp 2099' -StartDate '2099-07-21' -EndDate '2099-07-31' -Branch 'Givers'
 
@@ -382,17 +382,17 @@ Describe 'Activiteiten' {
     }
 }
 
-Describe 'Opslag: lock, versiecontrole en foutieve bestanden' {
+Describe 'Storage: lock, version check and broken files' {
 
     BeforeEach {
         $dataPath = New-TestDataStore
     }
 
-    It 'schrijft niet als het bestand intussen door iemand anders gewijzigd werd' {
+    It 'does not write if someone else changed the file in the meantime' {
         InModuleScope ScoutAutomation {
             $snapshot = Read-ScoutData -Entity Branch
 
-            # Iemand anders voegt intussen een tak toe.
+            # Someone else adds a branch in the meantime.
             $null = New-ScoutBranch -Name 'Wouters'
 
             $snapshot.Items.Add([pscustomobject]@{ Name = 'Givers'; Description = '' })
@@ -403,7 +403,7 @@ Describe 'Opslag: lock, versiecontrole en foutieve bestanden' {
         (Get-ScoutBranch).Name | Should -Be 'Wouters'
     }
 
-    It 'wacht op een lock en geeft op na de timeout' {
+    It 'waits for a lock and gives up after the timeout' {
         $lockPath = Join-Path $dataPath 'branches.json.lock'
         $lock = [System.IO.FileStream]::new($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
         try {
@@ -413,17 +413,17 @@ Describe 'Opslag: lock, versiecontrole en foutieve bestanden' {
             $lock.Dispose()
         }
 
-        # Na het vrijgeven van de lock lukt het wel.
+        # After the lock is released it works.
         New-ScoutBranch -Name 'Wouters' | Should -HaveCount 1
     }
 
-    It 'geeft een duidelijke fout bij een kapot gegevensbestand' {
-        'dit is geen json' | Set-Content -Path (Join-Path $dataPath 'catalog.json')
+    It 'gives a clear error for a broken data file' {
+        'this is not json' | Set-Content -Path (Join-Path $dataPath 'catalog.json')
 
         { Get-ScoutItem } | Should -Throw -ErrorId 'DataFileInvalid,Get-ScoutItem'
     }
 
-    It 'laat geen tijdelijke of lockbestanden achter' {
+    It 'leaves no temporary or lock files behind' {
         $null = New-ScoutBranch -Name 'Wouters'
 
         Get-ChildItem -Path $dataPath -Filter '*.tmp' | Should -HaveCount 0
@@ -431,7 +431,7 @@ Describe 'Opslag: lock, versiecontrole en foutieve bestanden' {
     }
 }
 
-Describe 'Module volgt de PowerShell-richtlijnen' {
+Describe 'Module follows the PowerShell guidelines' {
 
     BeforeDiscovery {
         $commands = Get-Command -Module ScoutAutomation -CommandType Function -ErrorAction SilentlyContinue
@@ -442,17 +442,17 @@ Describe 'Module volgt de PowerShell-richtlijnen' {
         $commandCases = foreach ($command in $commands) { @{ Command = $command } }
     }
 
-    It '<Command> gebruikt een goedgekeurd werkwoord' -ForEach $commandCases {
+    It '<Command> uses an approved verb' -ForEach $commandCases {
         (Get-Verb).Verb | Should -Contain $Command.Verb
     }
 
-    It '<Command> heeft comment-based help met een voorbeeld' -ForEach $commandCases {
+    It '<Command> has comment-based help with an example' -ForEach $commandCases {
         $help = Get-Help -Name $Command.Name -Full
         $help.Synopsis | Should -Not -BeNullOrEmpty
         $help.Examples | Should -Not -BeNullOrEmpty
     }
 
-    It '<Command> ondersteunt -WhatIf als het iets wijzigt' -ForEach $commandCases {
+    It '<Command> supports -WhatIf if it changes something' -ForEach $commandCases {
         if ($Command.Verb -in 'New', 'Set', 'Remove', 'Initialize', 'Receive') {
             $Command.Parameters.Keys | Should -Contain 'WhatIf'
         }

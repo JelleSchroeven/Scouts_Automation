@@ -1,26 +1,26 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 <#
-    Pester-tests voor het inlezen van de materiaalaanvragen per tak (Import-ScoutRequest).
+    Pester tests for reading the material requests of each branch (Import-ScoutRequest).
 
-    Uitvoeren vanuit de root van de repository:
+    Run from the repository root:
         Invoke-Pester -Path .\tests -Output Detailed
 
-    Elke test werkt in een eigen map in TestDrive met een eigen datamap en inbox.
-    De echte gegevens in data/ en inbox/ worden nooit aangeraakt.
+    Every test works in its own folder in TestDrive with its own data folder and inbox.
+    The real data in data/ and inbox/ is never touched.
 #>
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
-    Justification = 'Pester: variabelen uit BeforeEach worden in It-blokken gebruikt.')]
+    Justification = 'Pester: variables from BeforeEach are used in It blocks.')]
 [System.Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-    Justification = 'Testhulpfuncties die enkel in TestDrive werken.')]
+    Justification = 'Test helpers that only work in TestDrive.')]
 param()
 
 BeforeAll {
     $modulePath = "$PSScriptRoot/../src/ScoutAutomation/ScoutAutomation.psd1"
     Import-Module -Name $modulePath -Force
 
-    # Maakt een configuratie met datamap en inbox, en vult de gegevens:
-    # takken Wouters, Jonggivers en Kapoenen, een kleine catalogus en een kamp
-    # waaraan enkel Wouters en Jonggivers deelnemen. Geeft het pad naar de inbox terug.
+    # Creates a configuration with a data folder and inbox, and fills the data: branches
+    # Wouters, Jonggivers and Kapoenen, a small catalogue and a camp in which only Wouters
+    # and Jonggivers take part. Returns the path to the inbox.
     function New-TestInbox {
         $root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().Guid)
         $null = New-Item -Path $root -ItemType Directory
@@ -45,7 +45,7 @@ BeforeAll {
         $inbox
     }
 
-    # Schrijft een aanvraagbestand. Standaard UTF-8 zonder BOM, zoals veel editors.
+    # Writes a request file. UTF-8 without BOM by default, like many editors.
     function New-TestRequestFile {
         param(
             [string] $Folder,
@@ -70,13 +70,13 @@ AfterAll {
     Remove-Module -Name ScoutAutomation -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Import-ScoutRequest: geldige aanvragen' {
+Describe 'Import-ScoutRequest: valid requests' {
 
     BeforeEach {
         $inbox = New-TestInbox
     }
 
-    It 'leest een Excel-CSV met puntkomma in' {
+    It 'reads an Excel CSV with semicolons' {
         $null = New-TestRequestFile -Folder $inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6', 'Wouters;Tent 6p;4'
 
         $request = Import-ScoutRequest
@@ -90,13 +90,13 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         ($request.Lines | Where-Object ItemName -eq 'Tent 6p').Quantity | Should -Be 4
     }
 
-    It 'leest een CSV met komma in' {
+    It 'reads a CSV with commas' {
         $null = New-TestRequestFile -Folder $inbox -Name 'jonggivers.csv' -Line 'Tak,Artikel,Aantal', 'Jonggivers,Schild,4'
 
         (Import-ScoutRequest).Lines[0].Quantity | Should -Be 4
     }
 
-    It 'geeft één aanvraag per bestand in de inbox' {
+    It 'returns one request per file in the inbox' {
         $null = New-TestRequestFile -Folder $inbox -Name 'wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
         $null = New-TestRequestFile -Folder $inbox -Name 'jonggivers.csv' -Line 'Tak;Artikel;Aantal', 'Jonggivers;Schild;4'
 
@@ -106,7 +106,7 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         $requests.Branch | Should -Be 'Jonggivers', 'Wouters'
     }
 
-    It 'neemt de schrijfwijze uit de takkenlijst en catalogus over' {
+    It 'uses the spelling from the branch list and the catalogue' {
         $null = New-TestRequestFile -Folder $inbox -Name 'w.csv' -Line 'tak;artikel;aantal', ' wouters ;SCHILD; 6 '
 
         $request = Import-ScoutRequest
@@ -116,13 +116,13 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         $request.Lines[0].Quantity | Should -Be 6
     }
 
-    It 'aanvaardt Engelse kolomnamen' {
+    It 'accepts English column names' {
         $null = New-TestRequestFile -Folder $inbox -Name 'w.csv' -Line 'Branch;Item;Quantity', 'Wouters;Schild;6'
 
         (Import-ScoutRequest).Branch | Should -Be 'Wouters'
     }
 
-    It 'haalt de tak uit de bestandsnaam <FileName> als de kolom Tak ontbreekt' -ForEach @(
+    It 'takes the branch from the file name <FileName> if the column Tak is missing' -ForEach @(
         @{ FileName = 'Wouters.csv'; Expected = 'Wouters' }
         @{ FileName = 'jonggivers_zomerkamp.csv'; Expected = 'Jonggivers' }
         @{ FileName = 'KAPOENEN - weekend.csv'; Expected = 'Kapoenen' }
@@ -136,7 +136,7 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         $request.Lines[0].Branch | Should -Be $Expected
     }
 
-    It 'gebruikt de kolom Tak als die er is' {
+    It 'uses the column Tak if it is there' {
         $null = New-TestRequestFile -Folder $inbox -Name 'Jonggivers.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
 
         $request = Import-ScoutRequest
@@ -145,13 +145,13 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         $request.BranchSource | Should -Be 'Column'
     }
 
-    It 'koppelt de aanvraag aan een activiteit als de kolom Activiteit ingevuld is' {
+    It 'links the request to an activity if the column Activiteit is filled in' {
         $null = New-TestRequestFile -Folder $inbox -Name 'w.csv' -Line 'Tak;Artikel;Aantal;Activiteit', 'Wouters;Schild;6;zomerkamp 2027'
 
         (Import-ScoutRequest).Activity | Should -Be 'Zomerkamp 2027'
     }
 
-    It 'slaat lege regels over en bewaart het juiste regelnummer' {
+    It 'skips empty lines and keeps the right line number' {
         $null = New-TestRequestFile -Folder $inbox -Name 'w.csv' -Line 'Tak;Artikel;Aantal', '', 'Wouters;Schild;6', ';;', 'Wouters;Tent 6p;2'
 
         $request = Import-ScoutRequest
@@ -161,7 +161,7 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         $request.Lines[1].LineNumber | Should -Be 5
     }
 
-    It 'leest letters met accenten correct in, met en zonder BOM en in Windows-1252' -ForEach @(
+    It 'reads accented letters correctly, with and without BOM and in Windows-1252' -ForEach @(
         @{ Encoding = 'Utf8' }
         @{ Encoding = 'Utf8Bom' }
         @{ Encoding = 'Windows1252' }
@@ -172,25 +172,25 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
         (Import-ScoutRequest).Lines[0].ItemName | Should -Be 'Crêpepan'
     }
 
-    It 'leest één bestand in via -Path en via de pipeline' {
+    It 'reads one file through -Path and through the pipeline' {
         $path = New-TestRequestFile -Folder $inbox -Name 'w.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
 
         (Import-ScoutRequest -Path $path).Branch | Should -Be 'Wouters'
         (Get-ChildItem -Path $inbox -Filter '*.csv' | Import-ScoutRequest).Branch | Should -Be 'Wouters'
     }
 
-    It 'negeert bestanden die geen CSV zijn' {
-        Set-Content -Path (Join-Path $inbox 'leesmij.txt') -Value 'geen aanvraag'
+    It 'ignores files that are not CSV' {
+        Set-Content -Path (Join-Path $inbox 'leesmij.txt') -Value 'not a request'
 
         Import-ScoutRequest | Should -BeNullOrEmpty
     }
 
-    It 'geeft niets terug en geen fout bij een lege inbox' {
+    It 'returns nothing and no error for an empty inbox' {
         { Import-ScoutRequest -ErrorAction Stop } | Should -Not -Throw
         Import-ScoutRequest | Should -BeNullOrEmpty
     }
 
-    It 'verplaatst of wijzigt geen bestanden' {
+    It 'moves or changes no files' {
         $path = New-TestRequestFile -Folder $inbox -Name 'w.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
         $before = (Get-FileHash -Path $path).Hash
 
@@ -201,13 +201,13 @@ Describe 'Import-ScoutRequest: geldige aanvragen' {
     }
 }
 
-Describe 'Import-ScoutRequest: ongeldige aanvragen' {
+Describe 'Import-ScoutRequest: invalid requests' {
 
     BeforeEach {
         $inbox = New-TestInbox
     }
 
-    # Leest de inbox in en geeft de eerste fout terug (de functie zelf gaat verder).
+    # Reads the inbox and returns the first error (the function itself continues).
     BeforeAll {
         function Get-ImportError {
             param([string] $Path)
@@ -217,102 +217,102 @@ Describe 'Import-ScoutRequest: ongeldige aanvragen' {
         }
     }
 
-    It 'weigert een onbekende tak' {
+    It 'rejects an unknown branch' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal', 'Pioniers;Schild;6'
 
         $err = Get-ImportError -Path $path
 
         $err.FullyQualifiedErrorId | Should -BeLike 'RequestInvalid*'
-        $err.Exception.Message | Should -BeLike "*tak 'Pioniers' bestaat niet*"
+        $err.Exception.Message | Should -BeLike "*branch 'Pioniers' does not exist*"
         $err.TargetObject | Should -Be $path
     }
 
-    It 'weigert een artikel dat niet in de catalogus staat, met regelnummer' {
+    It 'rejects an item that is not in the catalogue, with its line number' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6', 'Wouters;Springkasteel;1'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*Regel 3*'Springkasteel' staat niet in de catalogus*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*Line 3*'Springkasteel' is not in the catalogue*"
     }
 
-    It 'weigert een aantal dat <Description> is' -ForEach @(
-        @{ Value = 'veel'; Description = 'geen getal' }
-        @{ Value = '2.5'; Description = 'geen geheel getal' }
-        @{ Value = '0'; Description = 'nul' }
-        @{ Value = '-3'; Description = 'negatief' }
-        @{ Value = ''; Description = 'leeg' }
+    It 'rejects a quantity that is <Description>' -ForEach @(
+        @{ Value = 'veel'; Description = 'not a number' }
+        @{ Value = '2.5'; Description = 'not a whole number' }
+        @{ Value = '0'; Description = 'zero' }
+        @{ Value = '-3'; Description = 'negative' }
+        @{ Value = ''; Description = 'empty' }
     ) {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal', "Wouters;Schild;$Value"
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike '*Regel 2*aantal*'
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike '*Line 2*quantity*'
     }
 
-    It 'weigert een bestand met meerdere takken' {
+    It 'rejects a file with several branches' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6', 'Jonggivers;Schild;4'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike '*maar over één tak*'
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike '*only be about one branch*'
     }
 
-    It 'weigert een artikel dat twee keer in hetzelfde bestand staat' {
+    It 'rejects an item that is listed twice in the same file' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6', 'Wouters;schild;2'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*Regel 3*staat al op regel 2*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*Line 3*is already on line 2*"
     }
 
-    It 'weigert een bestand zonder kolom Tak als de bestandsnaam <FileName> geen tak is' -ForEach @(
+    It 'rejects a file without a column Tak if the file name <FileName> is not a branch' -ForEach @(
         @{ FileName = 'aanvraag.csv' }
         @{ FileName = 'Woutersen.csv' }
     ) {
         $path = New-TestRequestFile -Folder $inbox -Name $FileName -Line 'Artikel;Aantal', 'Schild;6'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*geen kolom Tak*'$FileName' begint niet met een bekende tak*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*no column Tak*'$FileName' does not start with a known branch*"
     }
 
-    It 'weigert een bestand zonder verplichte kolom' {
+    It 'rejects a file without a required column' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel', 'Wouters;Schild'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*kolom 'Aantal' ontbreekt*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*column 'Aantal' is missing*"
     }
 
-    It 'weigert een bestand met enkel een kopregel' {
+    It 'rejects a file with only a header' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike '*geen aanvraagregels*'
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike '*no request lines*'
     }
 
-    It 'weigert een leeg bestand' {
+    It 'rejects an empty file' {
         $path = Join-Path $inbox 'leeg.csv'
         [System.IO.File]::WriteAllText($path, '')
 
         (Get-ImportError -Path $path).FullyQualifiedErrorId | Should -BeLike 'RequestInvalid*'
     }
 
-    It 'weigert een kopregel met een dubbele kolom' {
+    It 'rejects a header with a duplicate column' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal;Aantal', 'Wouters;Schild;6;7'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*kolom 'Aantal' staat meer dan één keer*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*column 'Aantal' appears more than once*"
     }
 
-    It 'weigert een activiteit die niet bestaat' {
+    It 'rejects an activity that does not exist' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal;Activiteit', 'Wouters;Schild;6;Winterkamp'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*activiteit 'Winterkamp' bestaat niet*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*activity 'Winterkamp' does not exist*"
     }
 
-    It 'weigert een tak die niet aan de activiteit deelneemt' {
+    It 'rejects a branch that does not take part in the activity' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal;Activiteit', 'Kapoenen;Schild;3;Zomerkamp 2027'
 
-        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*'Kapoenen' neemt niet deel aan 'Zomerkamp 2027'*"
+        (Get-ImportError -Path $path).Exception.Message | Should -BeLike "*'Kapoenen' does not take part in 'Zomerkamp 2027'*"
     }
 
-    It 'meldt alle problemen van een bestand in één keer' {
+    It 'reports all problems of a file at once' {
         $path = New-TestRequestFile -Folder $inbox -Name 'x.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Springkasteel;1', 'Wouters;Schild;veel'
 
         $message = (Get-ImportError -Path $path).Exception.Message
 
-        $message | Should -BeLike '*Regel 2*'
-        $message | Should -BeLike '*Regel 3*'
+        $message | Should -BeLike '*Line 2*'
+        $message | Should -BeLike '*Line 3*'
     }
 
-    It 'verwerkt de geldige bestanden verder als één bestand ongeldig is' {
+    It 'still processes the valid files if one file is invalid' {
         $null = New-TestRequestFile -Folder $inbox -Name 'a-fout.csv' -Line 'Tak;Artikel;Aantal', 'Pioniers;Schild;6'
         $null = New-TestRequestFile -Folder $inbox -Name 'b-wouters.csv' -Line 'Tak;Artikel;Aantal', 'Wouters;Schild;6'
 
@@ -325,16 +325,16 @@ Describe 'Import-ScoutRequest: ongeldige aanvragen' {
         $errors[0].TargetObject | Should -BeLike '*a-fout.csv'
     }
 
-    It 'geeft een fout als het pad niet bestaat' {
+    It 'gives an error if the path does not exist' {
         $err = Get-ImportError -Path (Join-Path $inbox 'bestaat-niet.csv')
 
         $err.FullyQualifiedErrorId | Should -BeLike 'RequestPathNotFound*'
     }
 }
 
-Describe 'Import-ScoutRequest: configuratie' {
+Describe 'Import-ScoutRequest: configuration' {
 
-    It 'geeft een blokkerende fout als er geen inbox ingesteld is en geen -Path opgegeven is' {
+    It 'gives a terminating error if no inbox is configured and no -Path is given' {
         $root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().Guid)
         $null = New-Item -Path $root -ItemType Directory
         $configPath = Join-Path -Path $root -ChildPath 'config.json'
@@ -349,9 +349,9 @@ Describe 'Import-ScoutRequest: configuratie' {
     }
 }
 
-Describe 'Import-ScoutRequest: tijdstip van indienen' {
+Describe 'Import-ScoutRequest: time of submission' {
 
-    It 'neemt in SubmittedAt over wanneer het bestand laatst bewaard werd' {
+    It 'stores in SubmittedAt when the file was last saved' {
         $inbox = New-TestInbox
         $path = New-TestRequestFile -Folder $inbox -Name 'wouters.csv' -Line 'Artikel;Aantal', 'Schild;6'
         $savedAt = [datetime]'2026-12-20 09:15'
@@ -361,9 +361,9 @@ Describe 'Import-ScoutRequest: tijdstip van indienen' {
     }
 }
 
-Describe 'Voorbeeldaanvragen in examples/aanvragen' {
+Describe 'Example requests in examples/aanvragen' {
 
-    It 'leest de geldige voorbeelden in en weigert het foutieve voorbeeld' {
+    It 'reads the valid examples and rejects the example with errors' {
         $null = New-TestInbox
         $null = New-ScoutItem -Name 'Seinvlag' -WeightKg 0.3
         $null = New-ScoutItem -Name 'Bijl' -WeightKg 1.8

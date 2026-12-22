@@ -1,30 +1,30 @@
 ﻿function Get-ScoutStock {
     <#
     .SYNOPSIS
-        Haalt de voorraad van materiaalartikelen op.
+        Gets the stock of material items.
     .DESCRIPTION
-        Geeft per artikel de hoeveelheid in voorraad en het tijdstip van de laatste
-        wijziging terug. Met -IncludeMissing worden ook artikelen uit de catalogus
-        zonder voorraadregel getoond (met hoeveelheid 0), handig om te zien wat er
-        nog nooit geteld werd.
+        Returns the quantity in stock and the time of the last change for each item. With
+        -IncludeMissing, items from the catalogue without a stock record are shown too (with
+        quantity 0), which is a handy way to see what has
+        never been counted.
     .PARAMETER ItemName
-        Naam van het artikel. Wildcards zijn toegelaten.
+        Name of the item. Wildcards are allowed.
     .PARAMETER IncludeMissing
-        Toont ook catalogusartikelen zonder voorraadregel, met hoeveelheid 0.
+        Also shows catalogue items without a stock record, with quantity 0.
     .EXAMPLE
         Get-ScoutStock
 
-        Toont de volledige voorraad.
+        Shows the full stock.
     .EXAMPLE
         Get-ScoutStock -IncludeMissing | Where-Object Quantity -eq 0
 
-        Toont alle artikelen waarvan niets in voorraad is.
+        Shows all items of which nothing is in stock.
     .EXAMPLE
         Get-ScoutItem -Category Keuken | Get-ScoutStock
 
-        Toont de voorraad van alle keukenartikelen.
+        Shows the stock of all kitchen items.
     .INPUTS
-        Objecten met een eigenschap Name of ItemName, bijvoorbeeld uit Get-ScoutItem.
+        Objects with a property Name or ItemName, for example from Get-ScoutItem.
     .OUTPUTS
         ScoutAutomation.Stock
     .LINK
@@ -77,7 +77,7 @@
 
             if ($found.Count -eq 0 -and -not [WildcardPattern]::ContainsWildcardCharacters($pattern)) {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'StockNotFound' -Category ObjectNotFound -TargetObject $pattern `
-                            -Message "Er is geen voorraad geregistreerd voor '$pattern'. Gebruik -IncludeMissing of Set-ScoutStock."))
+                            -Message "No stock is registered for '$pattern'. Use -IncludeMissing or Set-ScoutStock."))
             }
         }
     }

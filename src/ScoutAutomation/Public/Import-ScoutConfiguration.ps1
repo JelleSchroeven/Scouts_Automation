@@ -1,31 +1,31 @@
 ﻿function Import-ScoutConfiguration {
     <#
     .SYNOPSIS
-        Laadt het configuratiebestand van ScoutAutomation.
+        Loads the configuration file of ScoutAutomation.
     .DESCRIPTION
-        Leest een JSON-configuratiebestand, controleert de inhoud en maakt het de actieve
-        configuratie voor deze PowerShell-sessie. Relatieve paden in het bestand worden
-        omgezet naar volledige paden, vertrekkend vanaf de map van het configuratiebestand.
-        Zo werkt dezelfde configuratie op elk toestel, ongeacht de huidige map.
+        Reads a JSON configuration file, checks its contents and makes it the active
+        configuration of this PowerShell session. Relative paths in the file are converted to
+        full paths, starting from the folder of the configuration file. That way the same
+        configuration works on every machine, whatever the current folder is.
 
-        Bij het laden van de module wordt config/ScoutAutomation.config.json automatisch
-        geladen (of het bestand in de omgevingsvariabele SCOUTAUTOMATION_CONFIG).
+        When the module is loaded, config/ScoutAutomation.config.json is loaded automatically
+        (or the file in the environment variable SCOUTAUTOMATION_CONFIG).
     .PARAMETER Path
-        Pad naar het JSON-configuratiebestand.
+        Path to the JSON configuration file.
     .PARAMETER PassThru
-        Geeft de geladen configuratie terug.
+        Returns the loaded configuration.
     .EXAMPLE
         Import-ScoutConfiguration -Path .\config\ScoutAutomation.config.json
 
-        Laadt de standaardconfiguratie van de repository.
+        Loads the default configuration of the repository.
     .EXAMPLE
         Import-ScoutConfiguration -Path '\\nas\scouts\config.json' -PassThru
 
-        Laadt een configuratie van een gedeelde map en toont het resultaat.
+        Loads a configuration from a shared folder and shows the result.
     .INPUTS
-        System.String. Het pad kan via de pipeline doorgegeven worden (ook FileInfo van Get-ChildItem).
+        System.String. The path can be passed through the pipeline (also FileInfo from Get-ChildItem).
     .OUTPUTS
-        ScoutAutomation.Configuration, enkel met -PassThru.
+        ScoutAutomation.Configuration, only with -PassThru.
     .LINK
         Get-ScoutConfiguration
     #>
@@ -49,7 +49,7 @@
         }
         catch {
             $PSCmdlet.ThrowTerminatingError((New-ScoutErrorRecord -ErrorId 'ConfigurationNotFound' -Category ObjectNotFound `
-                        -TargetObject $Path -Exception $_.Exception -Message "Configuratiebestand '$Path' niet gevonden."))
+                        -TargetObject $Path -Exception $_.Exception -Message "Configuration file '$Path' not found."))
         }
 
         try {
@@ -58,49 +58,49 @@
         catch {
             $PSCmdlet.ThrowTerminatingError((New-ScoutErrorRecord -ErrorId 'ConfigurationInvalid' -Category InvalidData `
                         -TargetObject $resolvedPath -Exception $_.Exception `
-                        -Message "Configuratiebestand '$resolvedPath' bevat geen geldige JSON: $($_.Exception.Message)"))
+                        -Message "Configuration file '$resolvedPath' does not contain valid JSON: $($_.Exception.Message)"))
         }
 
         $configFolder = Split-Path -Path $resolvedPath -Parent
         $problems = [System.Collections.Generic.List[string]]::new()
 
-        # Paden: 'Data' is verplicht, andere mappen (Inbox, Reports, ...) zijn optioneel
-        # en worden door latere onderdelen van de module gebruikt.
+        # Paths: 'Data' is required, other folders (Inbox, Reports, ...) are optional and
+        # are used by later parts of the module.
         $paths = [ordered]@{}
         $rawPaths = Get-ScoutPropertyValue -InputObject $raw -Name 'Paths'
         if ($null -ne $rawPaths) {
             foreach ($property in $rawPaths.PSObject.Properties) {
                 if ([string]::IsNullOrWhiteSpace([string]$property.Value)) {
-                    $problems.Add("Paths.$($property.Name) is leeg.")
+                    $problems.Add("Paths.$($property.Name) is empty.")
                     continue
                 }
-                # Combine laat absolute paden (C:\..., \\server\share) ongemoeid.
+                # Combine leaves absolute paths (C:\..., \\server\share) as they are.
                 $combined = [System.IO.Path]::Combine($configFolder, [string]$property.Value)
                 $paths[$property.Name] = [System.IO.Path]::GetFullPath($combined)
             }
         }
         if (-not $paths.Contains('Data')) {
-            $problems.Add('Paths.Data ontbreekt (map voor catalogus, voorraad, takken en activiteiten).')
+            $problems.Add('Paths.Data is missing (folder for catalogue, stock, branches and activities).')
         }
 
         $truck = Get-ScoutPropertyValue -InputObject $raw -Name 'Truck'
         $maxLoadKg = [double](Get-ScoutPropertyValue -InputObject $truck -Name 'MaxLoadKg' -Default 0)
         $warningPercent = [double](Get-ScoutPropertyValue -InputObject $truck -Name 'WarningThresholdPercent' -Default 90)
         if ($maxLoadKg -le 0) {
-            $problems.Add('Truck.MaxLoadKg moet groter zijn dan 0.')
+            $problems.Add('Truck.MaxLoadKg must be greater than 0.')
         }
         if ($warningPercent -le 0 -or $warningPercent -gt 100) {
-            $problems.Add('Truck.WarningThresholdPercent moet tussen 1 en 100 liggen.')
+            $problems.Add('Truck.WarningThresholdPercent must be between 1 and 100.')
         }
 
         $storage = Get-ScoutPropertyValue -InputObject $raw -Name 'Storage'
         $lockTimeout = [int](Get-ScoutPropertyValue -InputObject $storage -Name 'LockTimeoutSeconds' -Default 10)
         if ($lockTimeout -lt 1 -or $lockTimeout -gt 300) {
-            $problems.Add('Storage.LockTimeoutSeconds moet tussen 1 en 300 liggen.')
+            $problems.Add('Storage.LockTimeoutSeconds must be between 1 and 300.')
         }
 
         if ($problems.Count -gt 0) {
-            $message = "Configuratiebestand '$resolvedPath' is ongeldig:`n - " + ($problems -join "`n - ")
+            $message = "Configuration file '$resolvedPath' is invalid:`n - " + ($problems -join "`n - ")
             $PSCmdlet.ThrowTerminatingError((New-ScoutErrorRecord -ErrorId 'ConfigurationInvalid' -Category InvalidData `
                         -TargetObject $resolvedPath -Message $message))
         }
@@ -117,7 +117,7 @@
                 LockTimeoutSeconds = $lockTimeout
             }
         }
-        Write-Verbose "Configuratie geladen uit '$resolvedPath'. Datamap: '$($paths['Data'])'."
+        Write-Verbose "Configuration loaded from '$resolvedPath'. Data folder: '$($paths['Data'])'."
 
         if ($PassThru) {
             $script:ScoutConfig

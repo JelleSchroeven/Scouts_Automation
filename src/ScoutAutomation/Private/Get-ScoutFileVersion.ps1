@@ -1,11 +1,11 @@
 ﻿function Get-ScoutFileVersion {
     <#
     .SYNOPSIS
-        Geeft een versiestempel (SHA256-hash) van een bestand.
+        Returns a version stamp (SHA256 hash) of a file.
     .DESCRIPTION
-        Wordt gebruikt voor optimistische concurrency: bij het inlezen onthouden we de
-        hash, bij het opslaan controleren we of het bestand intussen niet door iemand
-        anders gewijzigd werd. Een ontbrekend bestand heeft als versie een lege string.
+        Used for optimistic concurrency: the hash is remembered when reading, and checked
+        when saving to make sure nobody else changed the file in the meantime. A missing
+        file has an empty string as its version.
     .EXAMPLE
         Get-ScoutFileVersion -Path .\data\stock.json
     #>

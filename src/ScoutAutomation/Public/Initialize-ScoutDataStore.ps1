@@ -1,23 +1,23 @@
 ﻿function Initialize-ScoutDataStore {
     <#
     .SYNOPSIS
-        Maakt de datamap en lege gegevensbestanden aan als ze nog niet bestaan.
+        Creates the data folder and empty data files if they do not exist yet.
     .DESCRIPTION
-        Zet de opslag klaar voor een nieuwe installatie: de datamap uit de configuratie
-        en een leeg JSON-bestand voor takken, catalogus, voorraad en activiteiten.
-        Staan Paths.Inbox, Paths.Archive (verwerkte aanvragen) en Paths.Rejected
-        (quarantaine) in de configuratie, dan worden ook die mappen aangemaakt. In
-        productie staan ze op de gedeelde SMB-share.
-        Bestaande bestanden worden nooit overschreven, dus de opdracht is veilig om
-        meerdere keren uit te voeren.
+        Prepares the storage for a new installation: the data folder from the configuration
+        and an empty JSON file for branches, catalogue, stock and activities.
+        If Paths.Inbox, Paths.Archive (processed requests) and Paths.Rejected (quarantine)
+        are in the configuration, those folders are created too. In production they are on
+        the shared SMB folder.
+        Existing files are never overwritten, so it is safe to run the command more
+        than once.
     .EXAMPLE
         Initialize-ScoutDataStore -WhatIf
 
-        Toont welke mappen en bestanden aangemaakt zouden worden, zonder iets te doen.
+        Shows which folders and files would be created, without doing anything.
     .EXAMPLE
         Initialize-ScoutDataStore -Verbose
 
-        Maakt ontbrekende mappen en bestanden aan en toont wat er gebeurt.
+        Creates missing folders and files and shows what happens.
     .LINK
         Import-ScoutConfiguration
     #>
@@ -34,14 +34,14 @@
 
     $dataPath = $config.Paths.Data
     if (-not (Test-Path -LiteralPath $dataPath -PathType Container)) {
-        if ($PSCmdlet.ShouldProcess($dataPath, 'Datamap aanmaken')) {
+        if ($PSCmdlet.ShouldProcess($dataPath, 'Create data folder')) {
             try {
-                # -WhatIf/-Confirm al afgehandeld door ShouldProcess hierboven.
+                # -WhatIf/-Confirm already handled by ShouldProcess above.
                 $null = New-Item -Path $dataPath -ItemType Directory -Force -ErrorAction Stop -WhatIf:$false -Confirm:$false
             }
             catch {
                 $PSCmdlet.ThrowTerminatingError((New-ScoutErrorRecord -ErrorId 'DataFolderCreateFailed' -Category WriteError `
-                            -TargetObject $dataPath -Exception $_.Exception -Message "Kan de datamap '$dataPath' niet aanmaken: $($_.Exception.Message)"))
+                            -TargetObject $dataPath -Exception $_.Exception -Message "Cannot create the data folder '$dataPath': $($_.Exception.Message)"))
             }
         }
     }
@@ -49,35 +49,35 @@
     foreach ($entity in $script:ScoutEntity.Keys) {
         $filePath = Join-Path -Path $dataPath -ChildPath $script:ScoutEntity[$entity].FileName
         if (Test-Path -LiteralPath $filePath -PathType Leaf) {
-            Write-Verbose "'$filePath' bestaat al, niets gewijzigd."
+            Write-Verbose "'$filePath' already exists, nothing changed."
             continue
         }
-        if ($PSCmdlet.ShouldProcess($filePath, 'Leeg gegevensbestand aanmaken')) {
+        if ($PSCmdlet.ShouldProcess($filePath, 'Create empty data file')) {
             try {
                 [System.IO.File]::WriteAllText($filePath, '[]', [System.Text.UTF8Encoding]::new($false))
-                Write-Verbose "'$filePath' aangemaakt."
+                Write-Verbose "'$filePath' created."
             }
             catch {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'DataFileCreateFailed' -Category WriteError `
-                            -TargetObject $filePath -Exception $_.Exception -Message "Kan '$filePath' niet aanmaken: $($_.Exception.Message)"))
+                            -TargetObject $filePath -Exception $_.Exception -Message "Cannot create '$filePath': $($_.Exception.Message)"))
             }
         }
     }
 
-    # Mappen voor de aanvragen: inbox, verwerkt (Archive) en quarantaine (Rejected).
+    # Folders for the requests: inbox, processed (Archive) and quarantine (Rejected).
     foreach ($folderKey in 'Inbox', 'Archive', 'Rejected') {
         $folderPath = Get-ScoutPropertyValue -InputObject $config.Paths -Name $folderKey
         if (-not $folderPath -or (Test-Path -LiteralPath $folderPath -PathType Container)) {
             continue
         }
-        if ($PSCmdlet.ShouldProcess($folderPath, "Map aanmaken ($folderKey)")) {
+        if ($PSCmdlet.ShouldProcess($folderPath, "Create folder ($folderKey)")) {
             try {
                 $null = New-Item -Path $folderPath -ItemType Directory -Force -ErrorAction Stop -WhatIf:$false -Confirm:$false
-                Write-Verbose "'$folderPath' aangemaakt."
+                Write-Verbose "'$folderPath' created."
             }
             catch {
                 $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'FolderCreateFailed' -Category WriteError `
-                            -TargetObject $folderPath -Exception $_.Exception -Message "Kan de map '$folderPath' niet aanmaken: $($_.Exception.Message)"))
+                            -TargetObject $folderPath -Exception $_.Exception -Message "Cannot create the folder '$folderPath': $($_.Exception.Message)"))
             }
         }
     }

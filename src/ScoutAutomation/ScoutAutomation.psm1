@@ -1,10 +1,10 @@
 ﻿#Requires -Version 5.1
 Set-StrictMode -Version Latest
 
-# Beschrijving van elk gegevenstype dat de module beheert.
-# FileName    : JSON-bestand in de datamap
-# KeyProperty : unieke sleutel (hoofdletterongevoelig)
-# TypeName    : PSTypeName van de objecten die de functies teruggeven
+# Description of every data type the module manages.
+# FileName    : JSON file in the data folder
+# KeyProperty : unique key (case-insensitive)
+# TypeName    : PSTypeName of the objects the functions return
 $script:ScoutEntity = @{
     Branch   = @{ FileName = 'branches.json';   KeyProperty = 'Name';     TypeName = 'ScoutAutomation.Branch' }
     Item     = @{ FileName = 'catalog.json';    KeyProperty = 'Name';     TypeName = 'ScoutAutomation.Item' }
@@ -12,11 +12,11 @@ $script:ScoutEntity = @{
     Activity = @{ FileName = 'activities.json'; KeyProperty = 'Name';     TypeName = 'ScoutAutomation.Activity' }
 }
 
-# Actieve configuratie van deze sessie (gevuld door Import-ScoutConfiguration).
+# Active configuration of this session (filled by Import-ScoutConfiguration).
 $script:ScoutConfig = $null
 
-# Eerst de interne hulpfuncties, daarna de publieke functies laden.
-# Eén functie per bestand, de bestandsnaam is de functienaam.
+# Load the internal helper functions first, then the public functions.
+# One function per file, the file name is the function name.
 foreach ($folder in 'Private', 'Public') {
     $folderPath = Join-Path -Path $PSScriptRoot -ChildPath $folder
     foreach ($file in Get-ChildItem -Path $folderPath -Filter '*.ps1' -File) {
@@ -24,8 +24,8 @@ foreach ($folder in 'Private', 'Public') {
     }
 }
 
-# Standaardconfiguratie laden als die bestaat.
-# Volgorde: omgevingsvariabele SCOUTAUTOMATION_CONFIG, daarna config/ in de repository.
+# Load the default configuration if there is one.
+# Order: environment variable SCOUTAUTOMATION_CONFIG, then config/ in the repository.
 $defaultConfigPath = $env:SCOUTAUTOMATION_CONFIG
 if (-not $defaultConfigPath) {
     $defaultConfigPath = "$PSScriptRoot/../../config/ScoutAutomation.config.json"
@@ -34,5 +34,5 @@ if (Test-Path -LiteralPath $defaultConfigPath -PathType Leaf) {
     Import-ScoutConfiguration -Path $defaultConfigPath
 }
 else {
-    Write-Verbose "Geen standaardconfiguratie gevonden op '$defaultConfigPath'. Gebruik Import-ScoutConfiguration."
+    Write-Verbose "No default configuration found at '$defaultConfigPath'. Use Import-ScoutConfiguration."
 }

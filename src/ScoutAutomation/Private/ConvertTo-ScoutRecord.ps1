@@ -1,10 +1,10 @@
 ﻿function ConvertTo-ScoutRecord {
     <#
     .SYNOPSIS
-        Zet een getypeerd object om naar een eenvoudig record om als JSON op te slaan.
+        Converts a typed object to a simple record that can be saved as JSON.
     .DESCRIPTION
-        Tegenhanger van ConvertTo-ScoutObject. Datums worden als ISO 8601-tekst bewaard
-        zodat het bestand leesbaar blijft en in elke PowerShell-versie hetzelfde is.
+        Counterpart of ConvertTo-ScoutObject. Dates are stored as ISO 8601 text, so the file
+        stays readable and is the same in every PowerShell version.
     .EXAMPLE
         $items | ConvertTo-ScoutRecord -Entity Item
     #>

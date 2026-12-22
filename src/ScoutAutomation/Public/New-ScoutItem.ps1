@@ -1,42 +1,42 @@
 ﻿function New-ScoutItem {
     <#
     .SYNOPSIS
-        Voegt een materiaalartikel toe aan de catalogus.
+        Adds a material item to the catalogue.
     .DESCRIPTION
-        Registreert een nieuw artikel met zijn gewicht per stuk. Het gewicht wordt later
-        gebruikt om het totaalgewicht van de lading te berekenen.
+        Registers a new item with its weight per piece. The weight is used later to calculate
+        the total weight of the load.
 
-        De functie aanvaardt objecten via de pipeline, zodat een volledige catalogus in
-        één keer uit een CSV-bestand ingelezen kan worden. Nederlandstalige kolomnamen
-        (Artikel, Categorie, GewichtKg, Eenheid) worden herkend.
+        The function accepts objects through the pipeline, so a full catalogue can be read from
+        a CSV file at once. Dutch column names (Artikel, Categorie, GewichtKg, Eenheid) are
+        recognised.
 
-        Alle artikelen uit één pipeline worden in één schrijfactie opgeslagen.
-        Bestaat een artikel al, dan volgt een fout voor dat artikel en worden de andere
-        artikelen gewoon toegevoegd.
+        All items from one pipeline are saved in one write action.
+        If an item already exists, an error follows for that item and the other items are
+        simply added.
     .PARAMETER Name
-        Unieke naam van het artikel, bijvoorbeeld 'Schild' of 'Tent 6p'.
+        Unique name of the item, for example 'Schild' or 'Tent 6p'.
     .PARAMETER Category
-        Categorie om artikelen te groeperen, bijvoorbeeld 'Keuken' of 'Spel'. Standaard 'Algemeen'.
+        Category to group items, for example 'Keuken' or 'Spel'. Default 'Algemeen'.
     .PARAMETER WeightKg
-        Gewicht van één stuk in kilogram (decimaal met een punt, bijvoorbeeld 2.5).
+        Weight of one piece in kilograms (decimal with a point, for example 2.5).
     .PARAMETER Unit
-        Eenheid waarin het artikel geteld wordt. Standaard 'stuk'.
+        Unit in which the item is counted. Default 'stuk'.
     .EXAMPLE
         New-ScoutItem -Name 'Schild' -Category 'Spel' -WeightKg 1.2
 
-        Voegt één artikel toe.
+        Adds one item.
     .EXAMPLE
         Import-Csv .\examples\catalogus.csv -Delimiter ';' | New-ScoutItem
 
-        Leest een volledige catalogus in uit een CSV-bestand (zoals Excel het in België opslaat).
+        Reads a full catalogue from a CSV file (the way Excel saves it in Belgium).
     .EXAMPLE
         New-ScoutItem -Name 'Tent 6p' -WeightKg 18 -WhatIf
 
-        Toont wat er zou gebeuren, zonder iets op te slaan.
+        Shows what would happen, without saving anything.
     .INPUTS
-        Objecten met de eigenschappen Name, Category, WeightKg en Unit (of de Nederlandse aliassen).
+        Objects with the properties Name, Category, WeightKg and Unit (or the Dutch aliases).
     .OUTPUTS
-        ScoutAutomation.Item, het toegevoegde artikel.
+        ScoutAutomation.Item, the item that was added.
     .LINK
         Get-ScoutItem
     #>
@@ -84,11 +84,11 @@
 
         if ((Get-ScoutRecordIndex -List $data.Items -KeyProperty 'Name' -Key $Name) -ge 0) {
             $PSCmdlet.WriteError((New-ScoutErrorRecord -ErrorId 'ItemAlreadyExists' -Category ResourceExists -TargetObject $Name `
-                        -Message "Het artikel '$Name' bestaat al. Gebruik Set-ScoutItem om het te wijzigen."))
+                        -Message "The item '$Name' already exists. Use Set-ScoutItem to change it."))
             return
         }
 
-        # Lege CSV-cellen krijgen de standaardwaarde.
+        # Empty CSV cells get the default value.
         if ([string]::IsNullOrWhiteSpace($Category)) { $Category = 'Algemeen' }
         if ([string]::IsNullOrWhiteSpace($Unit)) { $Unit = 'stuk' }
 
@@ -99,7 +99,7 @@
                 Unit     = $Unit.Trim()
             })
 
-        if ($PSCmdlet.ShouldProcess($Name, "Artikel toevoegen aan de catalogus ($WeightKg kg per $Unit)")) {
+        if ($PSCmdlet.ShouldProcess($Name, "Add item to the catalogue ($WeightKg kg per $Unit)")) {
             $data.Items.Add($item)
             $added.Add($item)
         }
@@ -115,7 +115,7 @@
         catch {
             $PSCmdlet.ThrowTerminatingError($_)
         }
-        # Pas teruggeven na een geslaagde opslag, zodat de uitvoer altijd overeenkomt met wat er bewaard is.
+        # Only return after saving succeeded, so the output always matches what is stored.
         $added
     }
 }
