@@ -13,8 +13,10 @@ Part 3 of the MVP: combining the branches' requests using the highest-request ru
 - The highest-request rule applies per activity: every activity starts from zero, and requests without an activity form a group of their own.
 - Each result (`ScoutAutomation.MergedRequestLine`) has `Activity`, `ItemName`, `Quantity` and `HighestRequestBy`, the branch that asked for the highest quantity. Results are sorted by activity and item.
 - On a tie between different branches, all of them are listed in `HighestRequestBy` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
+- If a branch sends several requests for the same activity, its newest quantity per item counts. If it is lower than before, a warning asks whether the branch is sure. An item missing from the newer request keeps its earlier quantity.
+- Requests (`ScoutAutomation.Request`) have a new property `SubmittedAt`: when the file was last saved. It decides which request is the newest.
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
-- 5 Pester tests for `Merge-ScoutRequest` (157 tests in total): overlap, a single branch, an empty inbox, a tie and separate activities. They pass in PowerShell 7 and Windows PowerShell 5.1.
+- 11 new Pester tests (163 tests in total): overlap, a single branch, an empty inbox, a tie, separate activities, lowered, raised and missing quantities, and `SubmittedAt`. They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 ### Changed
 

@@ -230,6 +230,8 @@
             SourcePath   = $Path
             Lines        = $lines.ToArray()
             ItemCount    = $lines.Count
+            # Laatst bewaard: bepaalt welke aanvraag van een tak de nieuwste is (Merge-ScoutRequest).
+            SubmittedAt  = [System.IO.File]::GetLastWriteTime($Path)
             ImportedAt   = Get-Date
         }
         Problems = $problems

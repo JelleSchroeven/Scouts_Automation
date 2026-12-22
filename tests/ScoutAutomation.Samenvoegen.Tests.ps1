@@ -25,7 +25,8 @@ BeforeAll {
         param(
             [string] $Branch,
             [hashtable] $Line,
-            [string] $Activity = 'Zomerkamp 2027'
+            [string] $Activity = 'Zomerkamp 2027',
+            [datetime] $SubmittedAt = '2027-06-01 10:00'
         )
         $lineNumber = 1
         $lines = foreach ($itemName in ($Line.Keys | Sort-Object)) {
@@ -48,6 +49,7 @@ BeforeAll {
             SourcePath   = "TestDrive:\inbox\$($Branch.ToLowerInvariant()).csv"
             Lines        = $lines
             ItemCount    = $lines.Count
+            SubmittedAt  = $SubmittedAt
             ImportedAt   = Get-Date
         }
     }
@@ -124,5 +126,61 @@ Describe 'Merge-ScoutRequest: highest-request rule' {
         $result[1].Activity | Should -Be 'Zomerkamp 2027'
         $result[1].Quantity | Should -Be 6 -Because 'the 9 shields of the weekend do not count for the camp'
         $result[1].HighestRequestBy | Should -Be @('Wouters')
+    }
+
+    It 'uses the newest quantity and warns when a branch lowers it, whatever the order of the files' {
+        $first = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 } -SubmittedAt '2027-06-01 10:00'
+        $correction = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 4 } -SubmittedAt '2027-06-02 10:00'
+
+        # The newest request comes first here: the time counts, not the order.
+        $result = @($correction, $first | Merge-ScoutRequest -WarningVariable warnings -WarningAction SilentlyContinue)
+
+        $result.Count | Should -Be 1
+        $result[0].Quantity | Should -Be 4
+        $result[0].HighestRequestBy | Should -Be @('Wouters')
+        $warnings.Count | Should -Be 1
+        $warnings[0].Message | Should -Be "Wouters: you lowered the amount of 'Schild' you need for activity 'Zomerkamp 2027' from 6 to 4. Are you sure?"
+    }
+
+    It 'gives the highest request to another branch after a branch lowers its quantity' {
+        $first = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 } -SubmittedAt '2027-06-01 10:00'
+        $correction = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 4 } -SubmittedAt '2027-06-02 10:00'
+        $jonggivers = New-TestRequest -Branch 'Jonggivers' -Line @{ 'Schild' = 5 }
+
+        $result = @($first, $correction, $jonggivers | Merge-ScoutRequest -WarningAction SilentlyContinue)
+
+        $result[0].Quantity | Should -Be 5
+        $result[0].HighestRequestBy | Should -Be @('Jonggivers')
+    }
+
+    It 'does not warn when a branch raises or repeats its quantity' {
+        $first = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 4; 'Tent 6p' = 2 } -SubmittedAt '2027-06-01 10:00'
+        $second = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6; 'Tent 6p' = 2 } -SubmittedAt '2027-06-02 10:00'
+
+        $result = @($first, $second | Merge-ScoutRequest -WarningVariable warnings -WarningAction SilentlyContinue)
+
+        $result[0].Quantity | Should -Be 6
+        $result[1].HighestRequestBy | Should -Be @('Wouters')
+        $warnings.Count | Should -Be 0
+    }
+
+    It 'keeps an item that is missing from the newer request' {
+        $first = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6; 'Tent 6p' = 2 } -SubmittedAt '2027-06-01 10:00'
+        $second = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 7 } -SubmittedAt '2027-06-02 10:00'
+
+        $result = @($first, $second | Merge-ScoutRequest)
+
+        $result.ItemName | Should -Be @('Schild', 'Tent 6p')
+        $result.Quantity | Should -Be @(7, 2)
+    }
+
+    It 'does not compare quantities of the same branch in different activities' {
+        $camp = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6 } -SubmittedAt '2027-06-01 10:00'
+        $weekend = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 2 } -Activity 'Weekend maart' -SubmittedAt '2027-06-02 10:00'
+
+        $result = @($camp, $weekend | Merge-ScoutRequest -WarningVariable warnings -WarningAction SilentlyContinue)
+
+        $result.Quantity | Should -Be @(2, 6)
+        $warnings.Count | Should -Be 0
     }
 }

@@ -11,6 +11,11 @@
         item only counts for an activity if a branch requests it for that activity. Requests
         without an activity form a group of their own (Activity is then empty).
 
+        If a branch sends several requests for the same activity, its newest quantity per item
+        counts (SubmittedAt, the time the file was last saved). If that quantity is lower than
+        before, a warning asks whether the branch is sure. An item that is missing from the
+        newer request keeps its earlier quantity.
+
         One result is returned per activity and item. HighestRequestBy names the branch that
         asked for the highest quantity. If several branches ask for the same highest quantity,
         all of them are listed in HighestRequestBy (alphabetically) and a warning is written:
@@ -31,9 +36,9 @@
 
         Processes the inbox and immediately combines the valid requests.
     .EXAMPLE
-        $need = Merge-ScoutRequest -Request $requests -WarningVariable ties
+        $need = Merge-ScoutRequest -Request $requests -WarningVariable warnings
 
-        Combines previously imported requests and keeps the warnings about equal quantities.
+        Combines previously imported requests and keeps the warnings (ties and lowered quantities).
     .INPUTS
         ScoutAutomation.Request or ScoutAutomation.InboxResult.
     .OUTPUTS
@@ -59,66 +64,94 @@
     )
 
     begin {
-        # One entry per activity + item, keyed as "<activity>|<item>", e.g. 'Zomerkamp 2027|Schild'.
-        # A PowerShell hashtable ignores case in its keys, so 'schild' and 'Schild' meet.
-        # Each value is one entry that the loop in process creates and updates:
-        #   Activity = 'Zomerkamp 2027'
-        #   ItemName = 'Schild'
-        #   Quantity = 6                     # highest quantity seen so far
-        #   Branches = List[string] Wouters  # branch(es) that asked for that quantity
-        $merged = @{}
+        # Every request is kept until end: only then is it known which one is the newest.
+        $received = [System.Collections.Generic.List[object]]::new()
     }
 
     process {
         # From the pipeline one request arrives at a time, with -Request a whole list.
-        # foreach handles both, and skips $null (a rejected file) on its own.
+        # A rejected file arrives as $null and is skipped.
         foreach ($singleRequest in $Request) {
-            # The activity belongs to the whole request (one file = one activity), not to a line.
-            $activity = $singleRequest.Activity
-
-            foreach ($line in $singleRequest.Lines) {
-                $key = "$activity|$($line.ItemName)"
-                $current = $merged[$key]
-
-                # First time this activity + item is seen: store it as the current highest request.
-                if (-not $merged.ContainsKey($key)) {
-                    $branches = [System.Collections.Generic.List[string]]::new()
-                    $branches.Add($line.Branch)
-                    $merged[$key] = [pscustomobject]@{
-                        Activity = $activity
-                        ItemName = $line.ItemName
-                        Quantity = $line.Quantity
-                        Branches = $branches
-                    }
-                    continue
-                }
-                # compare $line.Quantity with $merged[$key].Quantity:
-                # higher -> new highest request: set Quantity, Clear() the branches, Add() this branch
-                if ($line.Quantity -gt $current.Quantity) {
-                    $current.Quantity = $line.Quantity
-                    $current.Branches.Clear()
-                    $current.Branches.Add($line.Branch)
-                }
-
-                # equal  -> tie: Add() this branch (only if it is not in the list yet)
-                elseif ($line.Quantity -eq $current.Quantity) {
-                    if (-not $current.Branches.Contains($line.Branch)) {
-                        $current.Branches.Add($line.Branch)
-                    }
-                }
+            if ($null -ne $singleRequest) {
+                $received.Add($singleRequest)
             }
         }
     }
 
     end {
-        # Only now has every request been seen, so each entry holds its final highest request.
+        # Step 1: the newest quantity per activity + item + branch.
+        # Oldest file first, so a newer request overwrites an older one. FileName decides when
+        # two files have the same time, so the result is the same on every run.
+        # A PowerShell hashtable ignores case in its keys, so 'schild' and 'Schild' meet.
+        $newest = @{}
+        foreach ($singleRequest in ($received | Sort-Object -Property SubmittedAt, FileName)) {
+            # The activity belongs to the whole request (one file = one activity), not to a line.
+            $activity = $singleRequest.Activity
+
+            foreach ($line in $singleRequest.Lines) {
+                $key = "$activity|$($line.ItemName)|$($line.Branch)"
+
+                if ($newest.ContainsKey($key) -and $line.Quantity -lt $newest[$key].Quantity) {
+                    $activityText = $activity
+                    if (-not $activityText) {
+                        $activityText = '(no activity)'
+                    }
+                    Write-Warning "$($line.Branch): you lowered the amount of '$($line.ItemName)' you need for activity '$activityText' from $($newest[$key].Quantity) to $($line.Quantity). Are you sure?"
+                }
+
+                $newest[$key] = [pscustomobject]@{
+                    Activity = $activity
+                    ItemName = $line.ItemName
+                    Branch   = $line.Branch
+                    Quantity = $line.Quantity
+                }
+            }
+        }
+
+        # Step 2: the highest quantity per activity + item, over all branches.
+        # One entry per key "<activity>|<item>", e.g. 'Zomerkamp 2027|Schild':
+        #   Activity = 'Zomerkamp 2027'
+        #   ItemName = 'Schild'
+        #   Quantity = 6                     # highest quantity seen so far
+        #   Branches = List[string] Wouters  # branch(es) that asked for that quantity
+        $merged = @{}
+        foreach ($line in $newest.Values) {
+            $key = "$($line.Activity)|$($line.ItemName)"
+
+            # First time this activity + item is seen: store it as the current highest request.
+            if (-not $merged.ContainsKey($key)) {
+                $branches = [System.Collections.Generic.List[string]]::new()
+                $branches.Add($line.Branch)
+                $merged[$key] = [pscustomobject]@{
+                    Activity = $line.Activity
+                    ItemName = $line.ItemName
+                    Quantity = $line.Quantity
+                    Branches = $branches
+                }
+                continue
+            }
+
+            $current = $merged[$key]
+            if ($line.Quantity -gt $current.Quantity) {
+                # Higher: new highest request, so only this branch remains.
+                $current.Quantity = $line.Quantity
+                $current.Branches.Clear()
+                $current.Branches.Add($line.Branch)
+            }
+            elseif ($line.Quantity -eq $current.Quantity) {
+                # Equal: a tie. Step 1 left one line per branch, so no branch is added twice.
+                $current.Branches.Add($line.Branch)
+            }
+        }
+
+        # Step 3: the output. Each entry now holds its final highest request.
         # Sorted by activity and item, so the output never depends on the order of the files.
         foreach ($entry in ($merged.Values | Sort-Object -Property Activity, ItemName)) {
             # Sorted too: a tie lists the same branches in the same order on every run.
             $highestRequestBy = @($entry.Branches | Sort-Object)
 
             # More than one branch left at the end means a real tie between different branches
-            # (the same branch twice was never added, a higher quantity cleared the list).
+            # (a higher quantity cleared the list).
             if ($highestRequestBy.Count -gt 1) {
                 $activityText = $entry.Activity
                 if (-not $activityText) {

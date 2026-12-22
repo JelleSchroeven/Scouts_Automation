@@ -49,7 +49,7 @@
     .OUTPUTS
         ScoutAutomation.Request, met de eigenschappen Branch, Activity, FileName, SourcePath,
         BranchSource (Column of FileName), Lines (ScoutAutomation.RequestLine: Branch, ItemName, Quantity, LineNumber),
-        ItemCount en ImportedAt.
+        ItemCount, SubmittedAt (wanneer het bestand laatst bewaard werd) en ImportedAt.
     .LINK
         Receive-ScoutRequest
     .LINK

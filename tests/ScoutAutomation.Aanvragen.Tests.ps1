@@ -349,6 +349,18 @@ Describe 'Import-ScoutRequest: configuratie' {
     }
 }
 
+Describe 'Import-ScoutRequest: tijdstip van indienen' {
+
+    It 'neemt in SubmittedAt over wanneer het bestand laatst bewaard werd' {
+        $inbox = New-TestInbox
+        $path = New-TestRequestFile -Folder $inbox -Name 'wouters.csv' -Line 'Artikel;Aantal', 'Schild;6'
+        $savedAt = [datetime]'2026-12-20 09:15'
+        [System.IO.File]::SetLastWriteTime($path, $savedAt)
+
+        (Import-ScoutRequest -Path $path).SubmittedAt | Should -Be $savedAt
+    }
+}
+
 Describe 'Voorbeeldaanvragen in examples/aanvragen' {
 
     It 'leest de geldige voorbeelden in en weigert het foutieve voorbeeld' {

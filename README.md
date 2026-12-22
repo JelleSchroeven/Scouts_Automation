@@ -172,7 +172,7 @@ Scouts_Automation/
 
 | Function | Purpose |
 |---|---|
-| `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`). Warns on a tie between different branches. |
+| `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`). Uses the newest quantity of each branch, and warns on a tie between different branches or when a branch lowers its quantity. |
 
 Elke functie heeft help: `Get-Help New-ScoutItem -Full`. Alle ontwerpkeuzes staan in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
@@ -252,8 +252,8 @@ Import-ScoutRequest | Merge-ScoutRequest | Format-Table Activity, ItemName, Quan
 # Process the inbox and combine only the valid requests (rejected files are skipped)
 Receive-ScoutRequest | Merge-ScoutRequest
 
-# Keep the tie warnings (two branches asking for the same highest quantity)
-$need = Import-ScoutRequest | Merge-ScoutRequest -WarningVariable ties
+# Keep the warnings (a tie for the highest quantity, or a branch that lowered its quantity)
+$need = Import-ScoutRequest | Merge-ScoutRequest -WarningVariable warnings
 ```
  
 ### Gegevens beheren (voor de beheerder)
@@ -310,7 +310,7 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Gegevensbeheer.Tests.ps1` | Configuration, data store, branches, items, stock, activities, locking, and the PowerShell guidelines for every public function |
 | `ScoutAutomation.Aanvragen.Tests.ps1` | Reading and validating request CSVs (`Import-ScoutRequest`) |
 | `ScoutAutomation.Inbox.Tests.ps1` | Processing the inbox into archive and quarantine (`Receive-ScoutRequest`) |
-| `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, and separate activities |
+| `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, separate activities, and a branch that changes its quantity |
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
 
@@ -355,8 +355,9 @@ Een overzicht per versie staat in [CHANGELOG.md](CHANGELOG.md).
 - New function `Merge-ScoutRequest`: per activity and item it returns the highest requested quantity (`Quantity`) and the branch that asked for it (`HighestRequestBy`), instead of the sum. Results are sorted by activity and item.
 - Per activity: every activity starts from zero, so the same item in two activities gives two separate results. Requests without an activity form a group of their own.
 - On a tie between different branches, all of them are listed in `HighestRequestBy` (alphabetically) and a warning suggests bringing more. Two requests from the same branch never count as a tie.
+- If a branch sends a newer request, its newest quantity per item counts, with a warning ("Are you sure?") when it is lower than before.
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
-- 5 new Pester tests (overlap, single branch, empty inbox, tie, separate activities), 157 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+- 11 new Pester tests (overlap, single branch, empty inbox, tie, separate activities, changed quantities), 163 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
 ## Referenties
  
