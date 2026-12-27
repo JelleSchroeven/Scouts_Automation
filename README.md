@@ -79,7 +79,7 @@ The MVP is successful when the following twelve parts work:
 | 1 | Data management | Read and manage activities, branches, material items (with weight per piece) and stock. See [docs/gegevensbeheer.md](docs/gegevensbeheer.md). | Basis done |
 | 2 | Inbox processing | Automatically collect request files from a shared folder, validate, process and archive or reject them. | Done (starting automatically through the scheduled task follows in part 7) |
 | 3 | Combining requests | Use the highest requested quantity for each item (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
-| 4 | Checking stock | Compare the need with the stock and determine shortages. | Planned |
+| 4 | Checking stock | Compare the need with the stock and determine shortages. | Done: `Test-ScoutStock`, per activity |
 | 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Planned |
 | 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Planned |
 | 7 | Scheduled runs and deployment | Register a scheduled task through PowerShell and an installation script for several machines. | Planned |
@@ -174,6 +174,12 @@ Besides the data folder, `Initialize-ScoutDataStore` also creates `inbox/`, `arc
 |---|---|
 | `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`). Uses the newest quantity of each branch, and warns on a tie between different branches or when a branch lowers its quantity. |
 
+### Available: Checking the stock
+
+| Function | Purpose |
+|---|---|
+| `Test-ScoutStock` | Compare the combined need from `Merge-ScoutRequest` with the stock in `stock.json`: per activity and item what is needed, what is in stock and what is short (shortage = needed - stock, never below 0). Only reads, never changes the stock. |
+
 Every function has help: `Get-Help New-ScoutItem -Full`. All design choices are in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
 ### Still to build
@@ -182,7 +188,6 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
  
 | Function | Purpose |
 |---|---|
-| `Test-MaterialAvailability` | Compare the need with the stock |
 | `Test-LoadWeight` | Check the total weight against the load capacity |
 | `New-ShoppingList` | Generate the shortage list |
 | `Export-ActivityReport` | Export the combined material list and weight report |
@@ -255,6 +260,26 @@ Receive-ScoutRequest | Merge-ScoutRequest
 # Keep the warnings (a tie for the highest quantity, or a branch that lowered its quantity)
 $need = Import-ScoutRequest | Merge-ScoutRequest -WarningVariable warnings
 ```
+
+#### Checking the stock: what are we short of?
+
+`Test-ScoutStock` takes the combined need and looks up the stock of every item. The shortage is the need minus the stock, never below 0. An item without a stock record (never counted) counts as 0, so everything needed of it is short.
+
+| Item | Needed | InStock | Shortage |
+|---|---:|---:|---:|
+| Schild | 6 | 8 | 0 |
+| Tent 6p | 8 | 6 | 2 |
+| Slaapmat (never counted) | 10 | 0 | 10 |
+
+Like the merge, the check works per activity, and every activity is compared with the full stock: material comes back after the camp, so the check never subtracts anything from the stock. Known limitation: two activities at the same time are each compared with the full stock, so together they may need more than the stock without a warning.
+
+```powershell
+# Need, stock and shortage per activity and item
+Import-ScoutRequest | Merge-ScoutRequest | Test-ScoutStock
+
+# Only what is short (the basis for the shopping list later on)
+Import-ScoutRequest | Merge-ScoutRequest | Test-ScoutStock | Where-Object Shortage -gt 0
+```
  
 ### Managing data (for the administrator)
 
@@ -311,6 +336,7 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Aanvragen.Tests.ps1` | Reading and validating request CSVs (`Import-ScoutRequest`) |
 | `ScoutAutomation.Inbox.Tests.ps1` | Processing the inbox into archive and quarantine (`Receive-ScoutRequest`) |
 | `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, separate activities, and a branch that changes its quantity |
+| `ScoutAutomation.StockCheck.Tests.ps1` | The stock check (`Test-ScoutStock`): shortage never below 0, an item without stock, separate activities, the stock stays unchanged, empty input, the real output of `Merge-ScoutRequest`, and a missing stock file |
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
 
@@ -358,6 +384,14 @@ An overview per version is in [CHANGELOG.md](CHANGELOG.md).
 - If a branch sends a newer request, its newest quantity per item counts, with a warning ("Are you sure?") when it is lower than before.
 - Accepts the output of `Import-ScoutRequest` and of `Receive-ScoutRequest` directly through the pipeline. Rejected files are skipped, and an empty inbox returns no result and no error.
 - 11 new Pester tests (overlap, single branch, empty inbox, tie, separate activities, changed quantities), 163 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+
+### 28 December 2026: checking the stock (MVP 4)
+
+- New function `Test-ScoutStock`: takes the output of `Merge-ScoutRequest` and returns per activity and item `Needed`, `InStock` and `Shortage` (needed - stock, never below 0), with `HighestRequestBy` passed on.
+- An item without a stock record counts as 0 in stock. Every item is returned, also without a shortage; `Where-Object Shortage -gt 0` keeps only the shortages.
+- Per activity, each compared with the full stock. The function only reads: material comes back after the camp, so nothing is subtracted from the stock.
+- A missing stock file stops the function with a clear error (`DataFileNotFound`).
+- 10 new Pester tests (7 for the stock check and 3 guideline checks), 173 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
 ## References
  

@@ -6,8 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 Part 3 of the MVP: combining the branches' requests using the highest-request rule (block B2 of the planning).
+Part 4 of the MVP: checking the combined need against the stock.
 
 ### Added
+
+- `Test-ScoutStock`: takes the output of `Merge-ScoutRequest` and looks up the stock of every item in `stock.json`. Per activity and item it returns `Needed`, `InStock` and `Shortage` (needed minus stock, never below 0), with `HighestRequestBy` passed on (`ScoutAutomation.StockCheck`).
+- An item without a stock record counts as 0 in stock, so everything needed of it is short. Every item is returned, also without a shortage; filter on `Shortage -gt 0` for the shortages only.
+- The stock check works per activity, and every activity is compared with the full stock. It only reads: material comes back after the camp, so nothing is subtracted from the stock. A missing stock file stops it with the error `DataFileNotFound`.
+- 10 new Pester tests for the stock check (173 tests in total), including the 3 guideline checks for the new function. They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 - `Merge-ScoutRequest`: combines requests using the highest-request rule. Material is shared between branches, so for each item the highest requested quantity applies instead of the sum (Wouters 6 and Jonggivers 4 shields give 6 shields).
 - The highest-request rule applies per activity: every activity starts from zero, and requests without an activity form a group of their own.
@@ -23,6 +29,7 @@ Part 3 of the MVP: combining the branches' requests using the highest-request ru
 - All help, messages, comments, test descriptions and documentation are now in English. CSV column names (`Tak`, `Artikel`, `Aantal`, `Activiteit`) stay Dutch, because the leaders fill them in; English names still work too.
 - The reason file next to a rejected request is now called `<name>.reason.txt` instead of `<naam>.reden.txt`.
 - README: MVP part 3 marked as done, `Merge-ScoutRequest` added to the available functions (replacing the planned name `Merge-MaterialRequests`), with usage examples, an overview of the test files, and a progress entry.
+- README: MVP part 4 marked as done, `Test-ScoutStock` added to the available functions (replacing the planned name `Test-MaterialAvailability`), with an example table, usage examples, the new test file and a progress entry.
 
 ## [0.2.0] - 2026-12-20
 
