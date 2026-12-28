@@ -7,8 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 Part 3 of the MVP: combining the branches' requests using the highest-request rule (block B2 of the planning).
 Part 4 of the MVP: checking the combined need against the stock.
+Start of part 8 of the MVP: an automatic backup of the stock before every change.
 
 ### Added
+
+- Only one person at a time can change the stock. `Set-ScoutStock` and `Remove-ScoutItem` keep `stock.json` locked from reading to saving, instead of only while writing. Someone else waits up to `Storage.LockTimeoutSeconds` and then gets `DataFileLocked`, without anything being changed. `Save-ScoutData` has a new parameter `-Lock` for a lock the caller already holds.
+- Backup of `stock.json`: before every write to the stock, `Save-ScoutData` copies the current file to `Paths.Backups` as `stock_<yyyyMMdd-HHmmss>.json` (with a counter `_1`, `_2`, ... for more writes in the same second: always the highest counter of that second plus one, so a name freed by the cleanup is never reused). It does this under the lock, after the version check and just before the replace. If the backup fails, nothing is saved (`BackupFailed`). Without `Paths.Backups` no backup is made.
+- New configuration setting `Storage.BackupRetentionCount` (1 to 1000, default 10): only that many of the newest backups are kept. Files in the backup folder that do not match the naming pattern are never removed.
+- New internal function `Backup-ScoutDataFile`.
+- 13 new Pester tests for the backup and the stock lock (186 tests in total), including more writes in one second than `BackupRetentionCount`, a stock lock that is held by someone else, and a missing data folder. They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 - `Test-ScoutStock`: takes the output of `Merge-ScoutRequest` and looks up the stock of every item in `stock.json`. Per activity and item it returns `Needed`, `InStock` and `Shortage` (needed minus stock, never below 0), with `HighestRequestBy` passed on (`ScoutAutomation.StockCheck`).
 - An item without a stock record counts as 0 in stock, so everything needed of it is short. Every item is returned, also without a shortage; filter on `Shortage -gt 0` for the shortages only.
@@ -30,6 +37,7 @@ Part 4 of the MVP: checking the combined need against the stock.
 - The reason file next to a rejected request is now called `<name>.reason.txt` instead of `<naam>.reden.txt`.
 - README: MVP part 3 marked as done, `Merge-ScoutRequest` added to the available functions (replacing the planned name `Merge-MaterialRequests`), with usage examples, an overview of the test files, and a progress entry.
 - README: MVP part 4 marked as done, `Test-ScoutStock` added to the available functions (replacing the planned name `Test-MaterialAvailability`), with an example table, usage examples, the new test file and a progress entry.
+- README and `docs/gegevensbeheer.md`: the stock backup is explained, MVP part 8 is marked as partly done, and the planned `Backup-ScoutStock` is no longer needed.
 
 ## [0.2.0] - 2026-12-20
 

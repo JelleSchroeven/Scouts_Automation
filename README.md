@@ -83,7 +83,7 @@ The MVP is successful when the following twelve parts work:
 | 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Planned |
 | 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Planned |
 | 7 | Scheduled runs and deployment | Register a scheduled task through PowerShell and an installation script for several machines. | Planned |
-| 8 | Backup and maintenance | Automatic backup of the stock before every change and rotation of old logs and backups. | Planned |
+| 8 | Backup and maintenance | Automatic backup of the stock before every change and rotation of old logs and backups. | Partly: backup of `stock.json` before every write, keeping the newest `Storage.BackupRetentionCount` backups (log rotation follows with the logging) |
 | 9 | Dry-run mode | Simulate actions with `-WhatIf` (`SupportsShouldProcess`) without saving data or moving files. | Partly (all data management functions) |
 | 10 | Proper logging | Time, log level (INFO, WARNING, ERROR), action, result and error details. Dry runs are clearly marked. Logs are rotated. | Planned |
 | 11 | Error handling and validation | Catch invalid input, missing fields, unknown items and unexpected errors with understandable messages. | Partly (data management) |
@@ -191,8 +191,7 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
 | `Test-LoadWeight` | Check the total weight against the load capacity |
 | `New-ShoppingList` | Generate the shortage list |
 | `Export-ActivityReport` | Export the combined material list and weight report |
-| `Backup-ScoutStock` | Make a backup of the stock |
-| `Remove-OldScoutFiles` | Clean up old logs and backups |
+| `Remove-OldScoutFiles` | Clean up old logs (old stock backups are already removed automatically) |
 | `Write-ScoutLog` | Central logging |
 | `Register-ScoutScheduledTask` | Register the scheduled task |
 | `Install-ScoutAutomation` | Install the module, configuration and scheduled task on a machine |
@@ -337,6 +336,7 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Inbox.Tests.ps1` | Processing the inbox into archive and quarantine (`Receive-ScoutRequest`) |
 | `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, separate activities, and a branch that changes its quantity |
 | `ScoutAutomation.StockCheck.Tests.ps1` | The stock check (`Test-ScoutStock`): shortage never below 0, an item without stock, separate activities, the stock stays unchanged, empty input, the real output of `Merge-ScoutRequest`, and a missing stock file |
+| `ScoutAutomation.Backup.Tests.ps1` | The backup of `stock.json`: the copy holds the previous version, its name, keeping only the newest backups, no backup after a failed version check, nothing saved when the backup fails, only the stock is backed up, more writes in one second than the retention count, one person at a time on the stock (lock held from reading to saving, `DataFileLocked` when taken, a missing data folder gives `DataFileNotFound` at once), and the configuration setting |
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
 
@@ -392,6 +392,15 @@ An overview per version is in [CHANGELOG.md](CHANGELOG.md).
 - Per activity, each compared with the full stock. The function only reads: material comes back after the camp, so nothing is subtracted from the stock.
 - A missing stock file stops the function with a clear error (`DataFileNotFound`).
 - 10 new Pester tests (7 for the stock check and 3 guideline checks), 173 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+
+### 28 December 2026: backup of the stock (start of MVP 8)
+
+- Only one person at a time can change the stock: `Set-ScoutStock` and `Remove-ScoutItem` keep `stock.json` locked from reading to saving. Someone else waits up to `Storage.LockTimeoutSeconds` and then gets `DataFileLocked`; nothing of theirs is changed.
+- Every write to `stock.json` first copies the current file to `backups/`, for example `stock_20261228-104500.json`. This happens in `Save-ScoutData`, under the lock and just before the new version replaces the file. More writes in the same second get a counter (`stock_20261228-104500_1.json`, `_2`, ...), always one higher than the highest of that second.
+- Why: the lock prevents two leaders from writing at the same time, but not that someone writes wrong data. With a backup you can always go back to the previous version.
+- Only the newest backups are kept: `Storage.BackupRetentionCount` in the configuration (default 10). Files in `backups/` that someone put there by hand are never removed.
+- If the backup fails, nothing is saved (error `BackupFailed`). Without `Paths.Backups` in the configuration no backup is made.
+- 13 new Pester tests, 186 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
 ## References
  

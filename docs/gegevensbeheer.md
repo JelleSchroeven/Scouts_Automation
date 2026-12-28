@@ -91,7 +91,11 @@ All reads and writes go through two internal functions: `Read-ScoutData` and `Sa
 
 **Lock (`Lock-ScoutDataFile`).** Before writing, `<file>.lock` is opened with `FileShare.None`. As long as it is open, no other process (not even on another machine through the shared folder) can write. If it is taken, the function retries until `Storage.LockTimeoutSeconds` from the configuration has passed. Because the operating system releases the lock if the process crashes, no orphaned lock is ever left behind.
 
+**One person at a time on the stock.** For most data the lock is only held while writing, and the version check catches changes in between. For the stock that is not enough: `Set-ScoutStock` and `Remove-ScoutItem` take the lock on `stock.json` before they read it and only release it after saving (`Save-ScoutData -Lock`). So nobody else can start editing the stock in between; they wait and then get `DataFileLocked`. The lock is taken in the `end` block and released in `finally`. The `process` block only collects the input: Windows PowerShell 5.1 has no `clean` block, so a lock taken in `begin` or `process` would stay open if the pipeline broke off.
+
 **Version check (optimistic concurrency).** `Read-ScoutData` remembers a SHA256 hash of the file. `Save-ScoutData` compares that hash again under the lock. If someone else changed the file in the meantime, nothing is written (`DataFileChanged`), instead of silently overwriting the other leader's changes.
+
+**Backup (`Backup-ScoutDataFile`).** The lock prevents two leaders from writing at the same time, but not that someone writes wrong data. That is why `Save-ScoutData` copies the current `stock.json` to `Paths.Backups` (for example `stock_20261228-104500.json`) before every write to the stock. It does that under the lock, after the version check and just before the replace, so the backup is exactly the version that is about to be overwritten. More writes in the same second get a counter (`_1`, `_2`, ...), always the highest of that second plus one: a name that the cleanup freed is never reused, otherwise the newest backup would look like the oldest and be deleted. If the backup fails, nothing is saved (`BackupFailed`). Afterwards only the newest `Storage.BackupRetentionCount` backups (default 10) are kept. They are sorted by the timestamp in their name, because `File.Copy` keeps the date of the original file. Only files that match the naming pattern are removed, so a copy someone made by hand is never deleted. Without `Paths.Backups` in the configuration no backup is made.
 
 **Atomic writes.** First write to `<file>.tmp`, then replace the original in one step with `[System.IO.File]::Replace()`. A crash while writing therefore never leaves half a JSON file behind.
 
@@ -126,7 +130,7 @@ The tests work in `TestDrive` (a temporary Pester folder) and never touch the re
 ## 7. Recommendations for the next parts
 
 - The planned names `Merge-MaterialRequests` and `Remove-OldScoutFiles` use a plural, which goes against the guideline for singular nouns. Proposal: `Merge-ScoutRequest` and `Remove-ScoutExpiredFile`. Use the prefix `Scout` for the other planned functions too (`Import-ScoutRequest`, `Test-ScoutRequest`, `Test-ScoutLoadWeight`, ...).
-- `Backup-ScoutStock` can be called in `Set-ScoutStock` (in the `end` block, just before `Save-ScoutData`).
+- Done: the stock backup is in `Save-ScoutData` itself (`Backup-ScoutDataFile`), not in a separate `Backup-ScoutStock`. That way every write to the stock gets a backup, also from `Remove-ScoutItem -Force`, and nobody can forget it.
 - `Write-ScoutLog` can take over the `Write-Verbose` messages and the error codes (`ErrorId`).
 
 ## 8. Sources
