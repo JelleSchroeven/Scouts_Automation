@@ -98,6 +98,11 @@
         if ($lockTimeout -lt 1 -or $lockTimeout -gt 300) {
             $problems.Add('Storage.LockTimeoutSeconds must be between 1 and 300.')
         }
+        # How many backups of a data file to keep in Paths.Backups (Backup-ScoutDataFile).
+        $backupRetention = [int](Get-ScoutPropertyValue -InputObject $storage -Name 'BackupRetentionCount' -Default 10)
+        if ($backupRetention -lt 1 -or $backupRetention -gt 1000) {
+            $problems.Add('Storage.BackupRetentionCount must be between 1 and 1000.')
+        }
 
         if ($problems.Count -gt 0) {
             $message = "Configuration file '$resolvedPath' is invalid:`n - " + ($problems -join "`n - ")
@@ -114,7 +119,8 @@
                 WarningThresholdPercent = $warningPercent
             }
             Storage    = [pscustomobject]@{
-                LockTimeoutSeconds = $lockTimeout
+                LockTimeoutSeconds   = $lockTimeout
+                BackupRetentionCount = $backupRetention
             }
         }
         Write-Verbose "Configuration loaded from '$resolvedPath'. Data folder: '$($paths['Data'])'."

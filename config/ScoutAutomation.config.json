@@ -13,6 +13,7 @@
         "WarningThresholdPercent": 90
     },
     "Storage": {
-        "LockTimeoutSeconds": 10
+        "LockTimeoutSeconds": 10,
+        "BackupRetentionCount": 10
     }
 }

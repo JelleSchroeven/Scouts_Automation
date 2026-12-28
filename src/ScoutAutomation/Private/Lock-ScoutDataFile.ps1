@@ -45,6 +45,12 @@
             Write-Verbose "Lock taken on '$lockPath'."
             return $stream
         }
+        # DirectoryNotFoundException is also an IOException, so it has to come first:
+        # a missing folder is not a busy lock, and waiting for the timeout would not help.
+        catch [System.IO.DirectoryNotFoundException] {
+            throw (New-ScoutErrorRecord -ErrorId 'DataFileNotFound' -Category ObjectNotFound -TargetObject $Path -Exception $_.Exception `
+                    -Message "The folder of '$Path' does not exist. Run Initialize-ScoutDataStore first.")
+        }
         catch [System.IO.IOException] {
             if ((Get-Date) -ge $deadline) {
                 throw (New-ScoutErrorRecord -ErrorId 'DataFileLocked' -Category ResourceBusy -TargetObject $Path -Exception $_.Exception `
