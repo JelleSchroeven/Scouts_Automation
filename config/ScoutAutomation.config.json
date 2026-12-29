@@ -9,7 +9,7 @@
         "Logs": "../logs"
     },
     "Truck": {
-        "MaxLoadKg": 3500,
+        "MaxLoadKg": 735,
         "WarningThresholdPercent": 90
     },
     "Storage": {
