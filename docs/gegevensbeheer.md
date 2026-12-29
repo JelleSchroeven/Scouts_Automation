@@ -11,7 +11,7 @@ According to the project proposal (MVP 1): *read and manage activities, branches
 | Branches | `data/branches.json` | `Name` | `Name`, `Description` |
 | Material items (catalogue) | `data/catalog.json` | `Name` | `Name`, `Category`, `WeightKg`, `Unit` |
 | Stock | `data/stock.json` | `ItemName` | `ItemName`, `Quantity`, `LastUpdated` |
-| Activities | `data/activities.json` | `Name` | `Name`, `StartDate`, `EndDate`, `Location`, `Branches` |
+| Activities | `data/activities.json` | `Name` | `Name`, `StartDate`, `EndDate`, `Location`, `Branches`, `MaxLoadKg` (maximum load of the rented truck, empty = the configuration) |
 
 Not in this part (covered by other parts): reading request files from the inbox, the highest-request rule, the weight check, backups before every stock change and central logging (`Write-ScoutLog`). The storage layer is already built so that those parts can build on it.
 

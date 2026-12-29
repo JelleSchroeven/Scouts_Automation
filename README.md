@@ -41,7 +41,7 @@ Main parts:
 - **Shared inbox:** each branch puts a request file (CSV) in a shared folder. The tool collects those files automatically, validates them and processes them in bulk. Processed files go to `archive/`, invalid ones to `rejected/` with a clear error message.
 - **Highest-request rule:** because material is shared between branches, the tool uses the highest requested quantity for each item. Example: 6 shields for the Wouters and 4 for the Jonggivers give a combined need of 6 shields.
 - **Stock check:** the stock is stored centrally (JSON) and protected with a lock mechanism and an automatic backup before every change.
-- **Weight check:** every item has a weight. The tool calculates the total weight of the load and compares it with the maximum load capacity of the truck from the configuration. Above 90 percent there is a warning, above 100 percent the status is TOO HEAVY.
+- **Weight check:** every item has a weight. The tool calculates the total weight of the load and compares it with the maximum load capacity of the truck from the configuration. From 90 percent there is a warning, above 100 percent the status is TOO HEAVY.
 - **Reports:** one combined material list with a checkbox column, a shortage list (shopping) and a weight report.
 - **Scheduled task and deployment:** a scheduled task runs the processing periodically. An installation script sets everything up on a new machine.
 - **Dry run, logging and tests:** `-WhatIf` shows what would happen without changing anything, all actions are logged with rotation, and the core logic is tested with Pester.
@@ -80,7 +80,7 @@ The MVP is successful when the following twelve parts work:
 | 2 | Inbox processing | Automatically collect request files from a shared folder, validate, process and archive or reject them. | Done (starting automatically through the scheduled task follows in part 7) |
 | 3 | Combining requests | Use the highest requested quantity for each item (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
 | 4 | Checking stock | Compare the need with the stock and determine shortages. | Done: `Test-ScoutStock`, per activity |
-| 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Planned |
+| 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Done: `Test-ScoutTruckLoad`, per activity |
 | 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Planned |
 | 7 | Scheduled runs and deployment | Register a scheduled task through PowerShell and an installation script for several machines. | Planned |
 | 8 | Backup and maintenance | Automatic backup of the stock before every change and rotation of old logs and backups. | Partly: backup of `stock.json` before every write, keeping the newest `Storage.BackupRetentionCount` backups (log rotation follows with the logging) |
@@ -157,7 +157,7 @@ Scouts_Automation/
 | `Get-`, `New-`, `Set-`, `Remove-ScoutBranch` | Manage branches |
 | `Get-`, `New-`, `Set-`, `Remove-ScoutItem` | Manage material items with their weight per piece |
 | `Get-ScoutStock`, `Set-ScoutStock` | Get, set (`-Quantity`) or adjust (`-Adjustment`) the stock |
-| `Get-`, `New-`, `Set-`, `Remove-ScoutActivity` | Manage activities (camps, weekends) and the branches that take part |
+| `Get-`, `New-`, `Set-`, `Remove-ScoutActivity` | Manage activities (camps, weekends), the branches that take part and the maximum load of the rented truck (`-MaxLoadKg`) |
 
 ### Available: Reading requests
 
@@ -180,6 +180,12 @@ Besides the data folder, `Initialize-ScoutDataStore` also creates `inbox/`, `arc
 |---|---|
 | `Test-ScoutStock` | Compare the combined need from `Merge-ScoutRequest` with the stock in `stock.json`: per activity and item what is needed, what is in stock and what is short (shortage = needed - stock, never below 0). Only reads, never changes the stock. |
 
+### Available: Checking the weight
+
+| Function | Purpose |
+|---|---|
+| `Test-ScoutTruckLoad` | Calculate the total weight per activity from the combined need and the weights in the catalogue, and compare it with the maximum load of the truck: the one of the activity, or else `Truck.MaxLoadKg` from the configuration. Only reads. |
+
 Every function has help: `Get-Help New-ScoutItem -Full`. All design choices are in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
 ### Still to build
@@ -188,7 +194,6 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
  
 | Function | Purpose |
 |---|---|
-| `Test-LoadWeight` | Check the total weight against the load capacity |
 | `New-ShoppingList` | Generate the shortage list |
 | `Export-ActivityReport` | Export the combined material list and weight report |
 | `Remove-OldScoutFiles` | Clean up old logs (old stock backups are already removed automatically) |
@@ -279,6 +284,43 @@ Import-ScoutRequest | Merge-ScoutRequest | Test-ScoutStock
 # Only what is short (the basis for the shopping list later on)
 Import-ScoutRequest | Merge-ScoutRequest | Test-ScoutStock | Where-Object Shortage -gt 0
 ```
+
+#### Checking the weight: does it fit on the truck?
+
+`Test-ScoutTruckLoad` multiplies every quantity by the weight per piece from the catalogue and compares the total per activity with the maximum load of the truck.
+
+| Load | Status | Message |
+|---|---|---|
+| Below 90% (`Truck.WarningThresholdPercent`) | `OK` | None |
+| 90% up to and including 100% | `WARNING` | Warning |
+| Above 100% | `TOO HEAVY` | Error `TruckOverloaded` with the number of kg overweight (the result is still returned, see `OverweightKg`) |
+
+The full need is weighed, also what is not in stock: shortages are bought and then have to go on the truck as well. If an item is not in the catalogue, that activity gets the error `ItemNotFound` and no result, because the total would be too low.
+
+```powershell
+Import-ScoutRequest | Merge-ScoutRequest | Test-ScoutTruckLoad
+
+# One-time check with another truck
+Import-ScoutRequest | Merge-ScoutRequest | Test-ScoutTruckLoad -MaxLoadKg 12000
+```
+
+**Which truck?** That depends on what you can rent, so the maximum load is saved per activity:
+
+```powershell
+Set-ScoutActivity -Name 'Zomerkamp 2027' -MaxLoadKg 3500
+
+# Back to the default from the configuration
+Set-ScoutActivity -Name 'Zomerkamp 2027' -MaxLoadKg 0
+```
+
+An activity without its own maximum uses the default in `config/ScoutAutomation.config.json` (735 kg, a small truck). After changing that file, import the module again (`Import-Module ... -Force`):
+
+```json
+"Truck": {
+    "MaxLoadKg": 735,
+    "WarningThresholdPercent": 90
+}
+```
  
 ### Managing data (for the administrator)
 
@@ -336,6 +378,7 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Inbox.Tests.ps1` | Processing the inbox into archive and quarantine (`Receive-ScoutRequest`) |
 | `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, separate activities, and a branch that changes its quantity |
 | `ScoutAutomation.StockCheck.Tests.ps1` | The stock check (`Test-ScoutStock`): shortage never below 0, an item without stock, separate activities, the stock stays unchanged, empty input, the real output of `Merge-ScoutRequest`, and a missing stock file |
+| `ScoutAutomation.TruckLoad.Tests.ps1` | The weight check (`Test-ScoutTruckLoad`): the limits at 89, 90, 100 and 101%, the kg overweight, the truck per activity, another truck with `-MaxLoadKg`, no rounding errors, settings from the configuration, separate activities, an unknown item, empty input, the real output of `Merge-ScoutRequest`, and a missing catalogue file |
 | `ScoutAutomation.Backup.Tests.ps1` | The backup of `stock.json`: the copy holds the previous version, its name, keeping only the newest backups, no backup after a failed version check, nothing saved when the backup fails, only the stock is backed up, more writes in one second than the retention count, one person at a time on the stock (lock held from reading to saving, `DataFileLocked` when taken, a missing data folder gives `DataFileNotFound` at once), and the configuration setting |
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
@@ -401,6 +444,13 @@ An overview per version is in [CHANGELOG.md](CHANGELOG.md).
 - Only the newest backups are kept: `Storage.BackupRetentionCount` in the configuration (default 10). Files in `backups/` that someone put there by hand are never removed.
 - If the backup fails, nothing is saved (error `BackupFailed`). Without `Paths.Backups` in the configuration no backup is made.
 - 13 new Pester tests, 186 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+
+### 29 December 2026: checking the weight (MVP 5)
+
+- New function `Test-ScoutTruckLoad`: total weight per activity from the catalogue, compared with the maximum load from the configuration. Warning from 90%, error with the kg overweight above 100%. `-MaxLoadKg` checks another truck once.
+- The maximum load of the rented truck is saved per activity (`New-ScoutActivity` and `Set-ScoutActivity -MaxLoadKg`). Without it, the default from the configuration applies.
+- An item that is not in the catalogue gives an error instead of silently counting as 0 kg.
+- 25 new Pester tests (22 for the weight check and 3 guideline checks), 211 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
 ## References
  
