@@ -17,10 +17,18 @@
         Optional location.
     .PARAMETER Branch
         Branches that take part.
+    .PARAMETER MaxLoadKg
+        Maximum load in kilograms of the truck that is rented for this activity. Without it (or
+        with 0), Truck.MaxLoadKg from the configuration applies. Can be set later with
+        Set-ScoutActivity.
     .EXAMPLE
         New-ScoutActivity -Name 'Zomerkamp 2027' -StartDate 2027-07-21 -EndDate 2027-07-31 -Location 'Bütgenbach' -Branch 'Wouters', 'Jonggivers'
+    .EXAMPLE
+        New-ScoutActivity -Name 'Weekend maart' -StartDate 2027-03-05 -EndDate 2027-03-07 -Branch 'Wouters' -MaxLoadKg 735
+
+        Registers a weekend with a rented truck that can carry 735 kg.
     .INPUTS
-        Objects with the properties Name, StartDate, EndDate, Location and Branch.
+        Objects with the properties Name, StartDate, EndDate, Location, Branch and MaxLoadKg.
     .OUTPUTS
         ScoutAutomation.Activity
     .LINK
@@ -58,7 +66,13 @@
         [Alias('Tak', 'Branches')]
         [ValidateNotNullOrEmpty()]
         [string[]]
-        $Branch
+        $Branch,
+
+        [Parameter(ValueFromPipelineByPropertyName)]
+        [Alias('MaxLaadgewichtKg')]
+        [ValidateRange(0, 1000000)]
+        [double]
+        $MaxLoadKg = 0
     )
 
     begin {
@@ -101,6 +115,7 @@
                 EndDate   = $EndDate.Date
                 Location  = $Location
                 Branches  = $branchNames
+                MaxLoadKg = $MaxLoadKg
             })
 
         $period = '{0:yyyy-MM-dd} to {1:yyyy-MM-dd}' -f $StartDate, $EndDate

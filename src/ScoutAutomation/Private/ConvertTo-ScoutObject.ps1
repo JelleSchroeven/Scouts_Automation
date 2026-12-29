@@ -52,6 +52,11 @@
                 }
             }
             'Activity' {
+                # Empty (null) means: no truck chosen yet, the maximum from the configuration applies.
+                $maxLoadKg = [double](Get-ScoutPropertyValue -InputObject $InputObject -Name 'MaxLoadKg' -Default 0)
+                if ($maxLoadKg -le 0) {
+                    $maxLoadKg = $null
+                }
                 [pscustomobject]@{
                     PSTypeName = $typeName
                     Name       = [string](Get-ScoutPropertyValue -InputObject $InputObject -Name 'Name')
@@ -59,6 +64,7 @@
                     EndDate    = ConvertTo-ScoutDateTime -Value (Get-ScoutPropertyValue -InputObject $InputObject -Name 'EndDate')
                     Location   = [string](Get-ScoutPropertyValue -InputObject $InputObject -Name 'Location' -Default '')
                     Branches   = [string[]]@(Get-ScoutPropertyValue -InputObject $InputObject -Name 'Branches' -Default @() | Where-Object { $_ })
+                    MaxLoadKg  = $maxLoadKg
                 }
             }
         }

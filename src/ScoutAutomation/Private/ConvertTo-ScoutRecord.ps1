@@ -55,6 +55,7 @@
                     EndDate   = $InputObject.EndDate.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
                     Location  = $InputObject.Location
                     Branches  = @($InputObject.Branches)
+                    MaxLoadKg = $InputObject.MaxLoadKg
                 }
             }
         }
