@@ -45,6 +45,7 @@
         'Receive-ScoutRequest'
         'Merge-ScoutRequest'
         'Test-ScoutStock'
+        'Test-ScoutTruckLoad'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()

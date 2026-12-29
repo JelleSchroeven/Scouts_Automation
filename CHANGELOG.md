@@ -7,9 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 Part 3 of the MVP: combining the branches' requests using the highest-request rule (block B2 of the planning).
 Part 4 of the MVP: checking the combined need against the stock.
+Part 5 of the MVP: checking the total weight against the maximum load of the truck.
 Start of part 8 of the MVP: an automatic backup of the stock before every change.
 
 ### Added
+
+- `Test-ScoutTruckLoad`: takes the output of `Merge-ScoutRequest`, calculates the total weight per activity with the weights from the catalogue, and compares it with the maximum load of the truck. Returns `TotalWeightKg`, `MaxLoadKg`, `OverweightKg`, `LoadPercent` and `Status` (`ScoutAutomation.TruckLoad`).
+- From `Truck.WarningThresholdPercent` (default 90) up to and including 100% the status is `WARNING`, with a warning. Above 100% it is `TOO HEAVY`, with the non-terminating error `TruckOverloaded`, which says how many kg the load is overweight; the result is still returned.
+- Activities have a new optional property `MaxLoadKg`, the maximum load of the truck rented for them, set with `New-ScoutActivity` or `Set-ScoutActivity -MaxLoadKg` (0 removes it). Without it, `Truck.MaxLoadKg` from the configuration applies. Existing `activities.json` files keep working.
+- `Test-ScoutTruckLoad -MaxLoadKg` checks another truck once, without saving it.
+- An activity with an item that is not in the catalogue gets the error `ItemNotFound` and no result, because its total would be too low.
+- New internal function `ConvertTo-ScoutDecimal`, so a load of exactly 100% is not too heavy because of a rounding error.
+- 25 new Pester tests for the weight check (211 tests in total), including the limits 89, 90, 100 and 101%. They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 - Only one person at a time can change the stock. `Set-ScoutStock` and `Remove-ScoutItem` keep `stock.json` locked from reading to saving, instead of only while writing. Someone else waits up to `Storage.LockTimeoutSeconds` and then gets `DataFileLocked`, without anything being changed. `Save-ScoutData` has a new parameter `-Lock` for a lock the caller already holds.
 - Backup of `stock.json`: before every write to the stock, `Save-ScoutData` copies the current file to `Paths.Backups` as `stock_<yyyyMMdd-HHmmss>.json` (with a counter `_1`, `_2`, ... for more writes in the same second: always the highest counter of that second plus one, so a name freed by the cleanup is never reused). It does this under the lock, after the version check and just before the replace. If the backup fails, nothing is saved (`BackupFailed`). Without `Paths.Backups` no backup is made.
@@ -33,10 +42,12 @@ Start of part 8 of the MVP: an automatic backup of the stock before every change
 
 ### Changed
 
+- `Truck.MaxLoadKg` in the default configuration is now 735 kg instead of 3500 kg.
 - All help, messages, comments, test descriptions and documentation are now in English. CSV column names (`Tak`, `Artikel`, `Aantal`, `Activiteit`) stay Dutch, because the leaders fill them in; English names still work too.
 - The reason file next to a rejected request is now called `<name>.reason.txt` instead of `<naam>.reden.txt`.
 - README: MVP part 3 marked as done, `Merge-ScoutRequest` added to the available functions (replacing the planned name `Merge-MaterialRequests`), with usage examples, an overview of the test files, and a progress entry.
 - README: MVP part 4 marked as done, `Test-ScoutStock` added to the available functions (replacing the planned name `Test-MaterialAvailability`), with an example table, usage examples, the new test file and a progress entry.
+- README: MVP part 5 marked as done, `Test-ScoutTruckLoad` added to the available functions (replacing the planned name `Test-LoadWeight`).
 - README and `docs/gegevensbeheer.md`: the stock backup is explained, MVP part 8 is marked as partly done, and the planned `Backup-ScoutStock` is no longer needed.
 
 ## [0.2.0] - 2026-12-20
