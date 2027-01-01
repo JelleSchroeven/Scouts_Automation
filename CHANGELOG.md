@@ -8,9 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 Part 3 of the MVP: combining the branches' requests using the highest-request rule (block B2 of the planning).
 Part 4 of the MVP: checking the combined need against the stock.
 Part 5 of the MVP: checking the total weight against the maximum load of the truck.
+Start of part 6 of the MVP: the checklist per activity.
 Start of part 8 of the MVP: an automatic backup of the stock before every change.
 
 ### Added
+
+- `Export-ScoutReport`: takes the output of `Merge-ScoutRequest` and writes a checklist per activity to `Paths.Reports`, as `checklist_<activity>.csv` (`;` as delimiter, UTF-8 with BOM for Excel). Columns: `Afgevinkt`, `Artikel`, `Aantal` and `Takken`. Returns one `ScoutAutomation.Report` per written file and supports `-WhatIf`.
+- Every run overwrites the earlier report of the same activity, so always pass all requests.
+- Characters that are not allowed in a file name are replaced by `%` and their hexadecimal code, so two activities never share a file. Requests without an activity get `checklist (zonder activiteit).csv`.
+- A report that cannot be written, for example because it is open in Excel, gives the error `ReportWriteFailed` after all other reports are written. Without `Paths.Reports` the function stops with `FolderNotConfigured`.
+- `Merge-ScoutRequest` returns a new property `RequestedBy`: every branch that asked for the item, whatever the quantity. `HighestRequestBy` is unchanged.
+- New internal functions `ConvertTo-ScoutChecklist` and `Get-ScoutReportFileName`.
+- 17 new Pester tests (228 tests in total). They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 - `Test-ScoutTruckLoad`: takes the output of `Merge-ScoutRequest`, calculates the total weight per activity with the weights from the catalogue, and compares it with the maximum load of the truck. Returns `TotalWeightKg`, `MaxLoadKg`, `OverweightKg`, `LoadPercent` and `Status` (`ScoutAutomation.TruckLoad`).
 - From `Truck.WarningThresholdPercent` (default 90) up to and including 100% the status is `WARNING`, with a warning. Above 100% it is `TOO HEAVY`, with the non-terminating error `TruckOverloaded`, which says how many kg the load is overweight; the result is still returned.

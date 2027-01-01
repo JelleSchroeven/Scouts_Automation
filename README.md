@@ -81,7 +81,7 @@ The MVP is successful when the following twelve parts work:
 | 3 | Combining requests | Use the highest requested quantity for each item (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
 | 4 | Checking stock | Compare the need with the stock and determine shortages. | Done: `Test-ScoutStock`, per activity |
 | 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Done: `Test-ScoutTruckLoad`, per activity |
-| 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Planned |
+| 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Partly: checklist per activity with `Export-ScoutReport` (shortage list and weight report follow) |
 | 7 | Scheduled runs and deployment | Register a scheduled task through PowerShell and an installation script for several machines. | Planned |
 | 8 | Backup and maintenance | Automatic backup of the stock before every change and rotation of old logs and backups. | Partly: backup of `stock.json` before every write, keeping the newest `Storage.BackupRetentionCount` backups (log rotation follows with the logging) |
 | 9 | Dry-run mode | Simulate actions with `-WhatIf` (`SupportsShouldProcess`) without saving data or moving files. | Partly (all data management functions) |
@@ -172,7 +172,7 @@ Besides the data folder, `Initialize-ScoutDataStore` also creates `inbox/`, `arc
 
 | Function | Purpose |
 |---|---|
-| `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`). Uses the newest quantity of each branch, and warns on a tie between different branches or when a branch lowers its quantity. |
+| `Merge-ScoutRequest` | Combine the branches' requests using the highest-request rule: per activity and item the highest requested quantity, plus the branch(es) that asked for it (`HighestRequestBy`) and all branches that need the item (`RequestedBy`). Uses the newest quantity of each branch, and warns on a tie between different branches or when a branch lowers its quantity. |
 
 ### Available: Checking the stock
 
@@ -186,6 +186,12 @@ Besides the data folder, `Initialize-ScoutDataStore` also creates `inbox/`, `arc
 |---|---|
 | `Test-ScoutTruckLoad` | Calculate the total weight per activity from the combined need and the weights in the catalogue, and compare it with the maximum load of the truck: the one of the activity, or else `Truck.MaxLoadKg` from the configuration. Only reads. |
 
+### Available: Reports
+
+| Function | Purpose |
+|---|---|
+| `Export-ScoutReport` | Write the checklist of each activity to `Paths.Reports` as a CSV file for Excel: per item a box to tick, the quantity and all branches that need it. Supports `-WhatIf`. |
+
 Every function has help: `Get-Help New-ScoutItem -Full`. All design choices are in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
 ### Still to build
@@ -194,8 +200,7 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
  
 | Function | Purpose |
 |---|---|
-| `New-ShoppingList` | Generate the shortage list |
-| `Export-ActivityReport` | Export the combined material list and weight report |
+| `Export-ScoutReport` (extend) | Add the shortage list (shopping) and the weight report |
 | `Remove-OldScoutFiles` | Clean up old logs (old stock backups are already removed automatically) |
 | `Write-ScoutLog` | Central logging |
 | `Register-ScoutScheduledTask` | Register the scheduled task |
@@ -321,6 +326,29 @@ An activity without its own maximum uses the default in `config/ScoutAutomation.
     "WarningThresholdPercent": 90
 }
 ```
+
+#### Writing the reports
+
+`Export-ScoutReport` takes the combined need and writes the checklist to `Paths.Reports` (default `reports/`), one file per activity. The folder is created if needed. The reports are in Dutch, because the leaders read them.
+
+```powershell
+# First look, then for real
+Import-ScoutRequest | Merge-ScoutRequest | Export-ScoutReport -WhatIf
+Import-ScoutRequest | Merge-ScoutRequest | Export-ScoutReport
+```
+
+The file `checklist_Zomerkamp 2027.csv` opens directly in Excel:
+
+| Afgevinkt | Artikel | Aantal | Takken |
+|---|---|---:|---|
+| [ ] | Schild | 6 | Jonggivers, Wouters |
+| [ ] | Seinvlag | 8 | Wouters |
+
+- **Always pass all requests.** Every run overwrites the earlier report of the same activity. With only the newest requests, a correct report is replaced by an incomplete one.
+- Copy or print a checklist before ticking items, for the same reason.
+- If a report is open in Excel, it cannot be overwritten. It gets the error `ReportWriteFailed`; the other reports are still written. Close the file and run again.
+- Characters that are not allowed in a file name become a code (`Kamp A/B` becomes `Kamp A%2FB`). Requests without an activity get `checklist (zonder activiteit).csv`.
+- If a name looks cut off in Excel, widen the column: a CSV file cannot store column widths.
  
 ### Managing data (for the administrator)
 
@@ -379,6 +407,7 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, separate activities, and a branch that changes its quantity |
 | `ScoutAutomation.StockCheck.Tests.ps1` | The stock check (`Test-ScoutStock`): shortage never below 0, an item without stock, separate activities, the stock stays unchanged, empty input, the real output of `Merge-ScoutRequest`, and a missing stock file |
 | `ScoutAutomation.TruckLoad.Tests.ps1` | The weight check (`Test-ScoutTruckLoad`): the limits at 89, 90, 100 and 101%, the kg overweight, the truck per activity, another truck with `-MaxLoadKg`, no rounding errors, settings from the configuration, separate activities, an unknown item, empty input, the real output of `Merge-ScoutRequest`, and a missing catalogue file |
+| `ScoutAutomation.Reports.Tests.ps1` | The reports (`Export-ScoutReport`): the content of the checklist, the real output of `Merge-ScoutRequest`, accents, file names, characters that are not allowed, overwriting, `-WhatIf`, a missing `Paths.Reports`, empty input, and a report that is open in Excel |
 | `ScoutAutomation.Backup.Tests.ps1` | The backup of `stock.json`: the copy holds the previous version, its name, keeping only the newest backups, no backup after a failed version check, nothing saved when the backup fails, only the stock is backed up, more writes in one second than the retention count, one person at a time on the stock (lock held from reading to saving, `DataFileLocked` when taken, a missing data folder gives `DataFileNotFound` at once), and the configuration setting |
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
@@ -451,6 +480,14 @@ An overview per version is in [CHANGELOG.md](CHANGELOG.md).
 - The maximum load of the rented truck is saved per activity (`New-ScoutActivity` and `Set-ScoutActivity -MaxLoadKg`). Without it, the default from the configuration applies.
 - An item that is not in the catalogue gives an error instead of silently counting as 0 kg.
 - 25 new Pester tests (22 for the weight check and 3 guideline checks), 211 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+
+### 1 January 2027: the checklist (start of MVP 6)
+
+- New function `Export-ScoutReport`: writes a checklist per activity to `reports/`, a CSV file for Excel with a box to tick, the quantity and all branches that need the item.
+- `Merge-ScoutRequest` has a new property `RequestedBy` with every branch that asked for the item. `HighestRequestBy` keeps its meaning.
+- Every run overwrites the earlier report, so there is always one current version. Always pass all requests.
+- A report that is open in Excel gives a clear error, and the other reports are still written.
+- 17 new Pester tests (13 for the reports, 1 for `RequestedBy` and 3 guideline checks), 228 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
 ## References
  
