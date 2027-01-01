@@ -453,7 +453,7 @@ Describe 'Module follows the PowerShell guidelines' {
     }
 
     It '<Command> supports -WhatIf if it changes something' -ForEach $commandCases {
-        if ($Command.Verb -in 'New', 'Set', 'Remove', 'Initialize', 'Receive') {
+        if ($Command.Verb -in 'New', 'Set', 'Remove', 'Initialize', 'Receive', 'Export') {
             $Command.Parameters.Keys | Should -Contain 'WhatIf'
         }
     }
