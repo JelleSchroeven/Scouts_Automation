@@ -81,7 +81,7 @@ The MVP is successful when the following twelve parts work:
 | 3 | Combining requests | Use the highest requested quantity for each item (highest-request rule). | Done: `Merge-ScoutRequest`, per activity |
 | 4 | Checking stock | Compare the need with the stock and determine shortages. | Done: `Test-ScoutStock`, per activity |
 | 5 | Weight check | Calculate the total weight and compare it with the maximum load capacity from the configuration, with a warning when it is exceeded. | Done: `Test-ScoutTruckLoad`, per activity |
-| 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Partly: checklist per activity with `Export-ScoutReport` (shortage list and weight report follow) |
+| 6 | Generating reports | Combined material list with a checkbox column (per item the quantity and which branches need it), shortage list and weight report. | Partly: checklist and shopping list per activity with `Export-ScoutReport` (weight report follows) |
 | 7 | Scheduled runs and deployment | Register a scheduled task through PowerShell and an installation script for several machines. | Planned |
 | 8 | Backup and maintenance | Automatic backup of the stock before every change and rotation of old logs and backups. | Partly: backup of `stock.json` before every write, keeping the newest `Storage.BackupRetentionCount` backups (log rotation follows with the logging) |
 | 9 | Dry-run mode | Simulate actions with `-WhatIf` (`SupportsShouldProcess`) without saving data or moving files. | Partly (all data management functions) |
@@ -190,7 +190,7 @@ Besides the data folder, `Initialize-ScoutDataStore` also creates `inbox/`, `arc
 
 | Function | Purpose |
 |---|---|
-| `Export-ScoutReport` | Write the checklist of each activity to `Paths.Reports` as a CSV file for Excel: per item a box to tick, the quantity and all branches that need it. Supports `-WhatIf`. |
+| `Export-ScoutReport` | Write the checklist of each activity to `Paths.Reports` as a CSV file for Excel: per item a box to tick, the quantity and all branches that need it. Also writes a shopping list per activity as a PDF, with only the items that are short. Supports `-WhatIf`. |
 
 Every function has help: `Get-Help New-ScoutItem -Full`. All design choices are in [docs/gegevensbeheer.md](docs/gegevensbeheer.md).
 
@@ -200,7 +200,7 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
  
 | Function | Purpose |
 |---|---|
-| `Export-ScoutReport` (extend) | Add the shortage list (shopping) and the weight report |
+| `Export-ScoutReport` (extend) | Add the weight report |
 | `Remove-OldScoutFiles` | Clean up old logs (old stock backups are already removed automatically) |
 | `Write-ScoutLog` | Central logging |
 | `Register-ScoutScheduledTask` | Register the scheduled task |
@@ -211,6 +211,7 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
  
 - Windows PowerShell 5.1 or PowerShell 7 (the module is tested in both)
 - Pester 5 or higher for the tests (Windows PowerShell comes with Pester 3.4, which is not enough)
+- [PSWriteOffice](https://www.powershellgallery.com/packages/PSWriteOffice/4.1.0) 4.1.0 (MIT licence), exactly this version, for the shopping list as a PDF. Everything else works without it.
 - Access to a shared folder (SMB share or synchronised cloud folder) for the inbox and the stock
  
 ## Installation
@@ -220,6 +221,12 @@ All functions follow the Verb-Noun convention with approved PowerShell verbs, `[
 git clone https://github.com/JelleSchroeven/Scouts_Automation.git
 cd Scouts_Automation
 # .\Install-ScoutAutomation.ps1 -SharePath '\\server\scouts'
+```
+
+For the shopping list, install PSWriteOffice from the PowerShell Gallery. Run this in every PowerShell version you use (`pwsh` and `powershell.exe` each have their own module folder):
+
+```powershell
+Install-Module PSWriteOffice -RequiredVersion 4.1.0 -Scope CurrentUser
 ```
  
 ## Usage
@@ -329,7 +336,7 @@ An activity without its own maximum uses the default in `config/ScoutAutomation.
 
 #### Writing the reports
 
-`Export-ScoutReport` takes the combined need and writes the checklist to `Paths.Reports` (default `reports/`), one file per activity. The folder is created if needed. The reports are in Dutch, because the leaders read them.
+`Export-ScoutReport` takes the combined need and writes two files per activity to `Paths.Reports` (default `reports/`): the checklist (CSV) and the shopping list (PDF). The folder is created if needed. The reports are in Dutch, because the leaders read them.
 
 ```powershell
 # First look, then for real
@@ -346,9 +353,22 @@ The file `checklist_Zomerkamp 2027.csv` opens directly in Excel:
 
 - **Always pass all requests.** Every run overwrites the earlier report of the same activity. With only the newest requests, a correct report is replaced by an incomplete one.
 - Copy or print a checklist before ticking items, for the same reason.
-- If a report is open in Excel, it cannot be overwritten. It gets the error `ReportWriteFailed`; the other reports are still written. Close the file and run again.
-- Characters that are not allowed in a file name become a code (`Kamp A/B` becomes `Kamp A%2FB`). Requests without an activity get `checklist (zonder activiteit).csv`.
+- If a report is open in Excel or in a PDF reader that locks the file, it cannot be overwritten. It gets the error `ReportWriteFailed`; the other reports are still written. Close the file and run again.
+- Characters that are not allowed in a file name become a code (`Kamp A/B` becomes `Kamp A%2FB`). Requests without an activity get `checklist (zonder activiteit).csv` and `boodschappenlijst (zonder activiteit).pdf`.
 - If a name looks cut off in Excel, widen the column: a CSV file cannot store column widths.
+
+The file `boodschappenlijst_Zomerkamp 2027.pdf` (A4) lists only what is short according to `Test-ScoutStock`. The first column is empty, to tick on paper:
+
+| Gekocht | Artikel | Nodig | In voorraad | Te kopen |
+|---|---|---:|---:|---:|
+| | Gasfles 10kg vol | 2 | 0 | 2 |
+| | Tuinkaars | 5 | 4 | 1 |
+
+- If nothing is short, the list says "Niets te kopen", so no old list stays behind.
+- Full and empty gas bottles are two separate items in the catalogue. An empty bottle never counts as a full one.
+- The stock is only read, never changed. Update it with `Set-ScoutStock` after shopping.
+- **Two activities with the same shortage:** every activity is compared with the full stock, so the item is on both lists. Compare the lists before shopping, or you may buy it twice.
+- If the stock cannot be read (`StockCheckFailed`) or PSWriteOffice 4.1.0 is missing (`PdfModuleMissing`), the checklists are still written, but no shopping list. An older shopping list then stays and may be outdated.
  
 ### Managing data (for the administrator)
 
@@ -407,7 +427,7 @@ Invoke-ScriptAnalyzer -Path .\src -Recurse -Settings .\PSScriptAnalyzerSettings.
 | `ScoutAutomation.Samenvoegen.Tests.ps1` | The highest-request rule (`Merge-ScoutRequest`): overlap, a single branch, an empty inbox, a tie with its warning, separate activities, and a branch that changes its quantity |
 | `ScoutAutomation.StockCheck.Tests.ps1` | The stock check (`Test-ScoutStock`): shortage never below 0, an item without stock, separate activities, the stock stays unchanged, empty input, the real output of `Merge-ScoutRequest`, and a missing stock file |
 | `ScoutAutomation.TruckLoad.Tests.ps1` | The weight check (`Test-ScoutTruckLoad`): the limits at 89, 90, 100 and 101%, the kg overweight, the truck per activity, another truck with `-MaxLoadKg`, no rounding errors, settings from the configuration, separate activities, an unknown item, empty input, the real output of `Merge-ScoutRequest`, and a missing catalogue file |
-| `ScoutAutomation.Reports.Tests.ps1` | The reports (`Export-ScoutReport`): the content of the checklist, the real output of `Merge-ScoutRequest`, accents, file names, characters that are not allowed, overwriting, `-WhatIf`, a missing `Paths.Reports`, empty input, and a report that is open in Excel |
+| `ScoutAutomation.Reports.Tests.ps1` | The reports (`Export-ScoutReport`): the content of the checklist and the shopping list, the real output of `Merge-ScoutRequest`, accents, file names, characters that are not allowed, overwriting, `-WhatIf`, a missing `Paths.Reports`, empty input, a report that is open in another program, a stock file that is missing or invalid, a missing PSWriteOffice, and two real PDFs (skipped without PSWriteOffice 4.1.0) |
 | `ScoutAutomation.Backup.Tests.ps1` | The backup of `stock.json`: the copy holds the previous version, its name, keeping only the newest backups, no backup after a failed version check, nothing saved when the backup fails, only the stock is backed up, more writes in one second than the retention count, one person at a time on the stock (lock held from reading to saving, `DataFileLocked` when taken, a missing data folder gives `DataFileNotFound` at once), and the configuration setting |
 
 The `Merge-ScoutRequest` tests build requests in memory, without CSV files or a data folder, so a failure there points at the highest-request rule and not at the import.
@@ -488,6 +508,14 @@ An overview per version is in [CHANGELOG.md](CHANGELOG.md).
 - Every run overwrites the earlier report, so there is always one current version. Always pass all requests.
 - A report that is open in Excel gives a clear error, and the other reports are still written.
 - 17 new Pester tests (13 for the reports, 1 for `RequestedBy` and 3 guideline checks), 228 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
+
+### 1 January 2027: the shopping list
+
+- `Export-ScoutReport` also writes a shopping list per activity, a PDF on A4 with the activity and the page number at the bottom of every page. The shortages come from `Test-ScoutStock`.
+- The PDF is made with the external module PSWriteOffice 4.1.0. It is not in `RequiredModules`, so the rest of the module works without it.
+- Without a readable stock there is no shopping list but an error, because "Niets te kopen" would then be a guess.
+- The function that makes the PDF only gets a title, columns and rows, so later reports can use it too.
+- 16 new Pester tests, 244 in total, passing in PowerShell 7 and Windows PowerShell 5.1. PSScriptAnalyzer reports no issues.
  
 ## References
  
@@ -504,6 +532,7 @@ External sources (consulted on: to be filled in before submission):
 - Microsoft. *ConvertFrom-Csv*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-csv
 - Pester. *Quick Start*. https://pester.dev/docs/quick-start
 - PowerShell. *PSScriptAnalyzer*. https://github.com/PowerShell/PSScriptAnalyzer
+- Evotec (Przemyslaw Klys). *PSWriteOffice* 4.1.0, MIT licence. https://www.powershellgallery.com/packages/PSWriteOffice/4.1.0 (source: https://github.com/EvotecIT/OfficeIMO)
 - PoshCode. *The PowerShell Best Practices and Style Guide*. https://poshcode.gitbook.io/powershell-practice-and-style
 - SQLite. *Appropriate Uses For SQLite*. https://www.sqlite.org/whentouse.html
 - Discord. *Webhook resource*. Discord Developer Documentation. https://discord.com/developers/docs/resources/webhook

@@ -8,10 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 Part 3 of the MVP: combining the branches' requests using the highest-request rule (block B2 of the planning).
 Part 4 of the MVP: checking the combined need against the stock.
 Part 5 of the MVP: checking the total weight against the maximum load of the truck.
-Start of part 6 of the MVP: the checklist per activity.
+Start of part 6 of the MVP: the checklist and the shopping list per activity.
 Start of part 8 of the MVP: an automatic backup of the stock before every change.
 
 ### Added
+
+- `Export-ScoutReport` also writes a shopping list per activity, as `boodschappenlijst_<activity>.pdf` (A4). It contains only the items that are short according to `Test-ScoutStock`, with the columns `Gekocht` (empty, to tick), `Artikel`, `Nodig`, `In voorraad` and `Te kopen`, or "Niets te kopen" if nothing is short. The `ScoutAutomation.Report` of this file has `Report` = `ShoppingList`.
+- The shopping list needs the external module PSWriteOffice, exactly version 4.1.0 (MIT licence). It is not in `RequiredModules`. If it cannot be loaded, the error `PdfModuleMissing` gives the install command.
+- If the stock cannot be read, the error `StockCheckFailed` follows. In both cases the checklists are still written, but no shopping list.
+- New internal functions `ConvertTo-ScoutShoppingList` (the rows) and `New-ScoutReportPdf` (one table as a PDF, with a title, columns and rows as parameters).
+- The message of `ReportWriteFailed` now mentions a PDF reader as well as Excel.
+- 16 new Pester tests (244 tests in total). They pass in PowerShell 7 and Windows PowerShell 5.1.
 
 - `Export-ScoutReport`: takes the output of `Merge-ScoutRequest` and writes a checklist per activity to `Paths.Reports`, as `checklist_<activity>.csv` (`;` as delimiter, UTF-8 with BOM for Excel). Columns: `Afgevinkt`, `Artikel`, `Aantal` and `Takken`. Returns one `ScoutAutomation.Report` per written file and supports `-WhatIf`.
 - Every run overwrites the earlier report of the same activity, so always pass all requests.
