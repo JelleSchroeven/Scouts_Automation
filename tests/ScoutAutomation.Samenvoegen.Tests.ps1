@@ -75,6 +75,18 @@ Describe 'Merge-ScoutRequest: highest-request rule' {
         $result[0].HighestRequestBy | Should -Be @('Wouters')
     }
 
+    It 'lists every branch that asked for the item in RequestedBy, also with a lower quantity' {
+        $wouters = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 6; 'Tent 6p' = 2 }
+        $woutersNewer = New-TestRequest -Branch 'Wouters' -Line @{ 'Schild' = 7 } -SubmittedAt '2027-06-02 10:00'
+        $jonggivers = New-TestRequest -Branch 'Jonggivers' -Line @{ 'Schild' = 4 }
+
+        $result = @($wouters, $woutersNewer, $jonggivers | Merge-ScoutRequest)
+
+        $result[0].RequestedBy | Should -Be @('Jonggivers', 'Wouters') -Because 'two requests from one branch list it once'
+        $result[0].HighestRequestBy | Should -Be @('Wouters') -Because 'this property keeps its old meaning'
+        $result[1].RequestedBy | Should -Be @('Wouters')
+    }
+
     It 'returns every item of a single branch unchanged, sorted by item, without warnings' {
         $wouters = New-TestRequest -Branch 'Wouters' -Line @{ 'Tent 6p' = 2; 'Schild' = 6 }
 

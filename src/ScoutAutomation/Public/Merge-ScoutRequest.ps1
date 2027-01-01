@@ -20,6 +20,7 @@
         asked for the highest quantity. If several branches ask for the same highest quantity,
         all of them are listed in HighestRequestBy (alphabetically) and a warning is written:
         if those branches use the material at the same time, it is wise to bring more.
+        RequestedBy lists every branch that asked for the item, whatever the quantity.
 
         The function only reads the requests it receives. It changes no data and moves no
         files. Empty input (an empty inbox) returns no result and no error.
@@ -43,7 +44,8 @@
         ScoutAutomation.Request or ScoutAutomation.InboxResult.
     .OUTPUTS
         ScoutAutomation.MergedRequestLine: Activity, ItemName, Quantity (the highest
-        requested quantity) and HighestRequestBy (the branch or branches that asked for it).
+        requested quantity), HighestRequestBy (the branch or branches that asked for that
+        quantity) and RequestedBy (all branches that asked for the item).
     .LINK
         Import-ScoutRequest
     .LINK
@@ -114,6 +116,7 @@
         #   ItemName = 'Schild'
         #   Quantity = 6                     # highest quantity seen so far
         #   Branches = List[string] Wouters  # branch(es) that asked for that quantity
+        #   RequestedBy = List[string] Wouters, Jonggivers  # every branch that asked for it
         $merged = @{}
         foreach ($line in $newest.Values) {
             $key = "$($line.Activity)|$($line.ItemName)"
@@ -123,15 +126,19 @@
                 $branches = [System.Collections.Generic.List[string]]::new()
                 $branches.Add($line.Branch)
                 $merged[$key] = [pscustomobject]@{
-                    Activity = $line.Activity
-                    ItemName = $line.ItemName
-                    Quantity = $line.Quantity
-                    Branches = $branches
+                    Activity    = $line.Activity
+                    ItemName    = $line.ItemName
+                    Quantity    = $line.Quantity
+                    Branches    = $branches
+                    RequestedBy = [System.Collections.Generic.List[string]]@($line.Branch)
                 }
                 continue
             }
 
             $current = $merged[$key]
+            # Step 1 left one line per branch, so no branch is added twice. Unlike Branches,
+            # this list is never cleared.
+            $current.RequestedBy.Add($line.Branch)
             if ($line.Quantity -gt $current.Quantity) {
                 # Higher: new highest request, so only this branch remains.
                 $current.Quantity = $line.Quantity
@@ -166,6 +173,7 @@
                 ItemName         = $entry.ItemName
                 Quantity         = $entry.Quantity
                 HighestRequestBy = $highestRequestBy
+                RequestedBy      = @($entry.RequestedBy | Sort-Object)
             }
         }
     }
