@@ -13,18 +13,33 @@
 
             checklist_<activity>.csv   all material, with a box to tick, the quantity and
                                        the branches that need it
+            boodschappenlijst_<activity>.pdf
+                                       only the items that are short according to
+                                       Test-ScoutStock, with an empty column to tick, or
+                                       'Niets te kopen' if nothing is short
 
         The reports are in Dutch, because the leaders read them. Requests without an activity
-        get 'checklist (zonder activiteit).csv'. Characters that are not allowed in a file name
+        get 'checklist (zonder activiteit).csv' (the shopping list likewise). Characters that are not allowed in a file name
         are replaced by a code: 'Kamp A/B' becomes 'Kamp A%2FB'.
 
         Copy or print a checklist before ticking items: a next run overwrites it.
+
+        The shopping list needs the module PSWriteOffice, version 4.1.0:
+
+            Install-Module PSWriteOffice -RequiredVersion 4.1.0 -Scope CurrentUser
+
+        Without that module (PdfModuleMissing), or if the stock cannot be read
+        (StockCheckFailed), the checklists are still written, but no shopping list. An older
+        shopping list then stays and may be outdated.
+
+        Every activity is compared with the full stock. If two activities are short of the
+        same item, it is on both shopping lists.
 
         If a report cannot be written, for example because it is open in Excel, it gets an
         error (ReportWriteFailed). The other reports are written first, also with
         -ErrorAction Stop.
 
-        The function only reads the requests: it changes no stock, catalogue or activities.
+        The function only reads the requests and the stock: it changes no stock, catalogue or activities.
         With -WhatIf nothing is written and no folder is created.
     .PARAMETER InputObject
         The combined need (ScoutAutomation.MergedRequestLine), as Merge-ScoutRequest returns it.
@@ -39,9 +54,12 @@
     .INPUTS
         ScoutAutomation.MergedRequestLine.
     .OUTPUTS
-        ScoutAutomation.Report, one for each written file: Activity, Report (Checklist) and Path.
+        ScoutAutomation.Report, one for each written file: Activity, Report (Checklist
+        or ShoppingList) and Path.
     .LINK
         Merge-ScoutRequest
+    .LINK
+        Test-ScoutStock
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
     [OutputType('ScoutAutomation.Report')]
@@ -75,7 +93,42 @@
     }
 
     end {
-        # Step 1: build the text of every report in memory.
+        if ($needs.Count -eq 0) {
+            return
+        }
+
+        # Errors are kept until step 4, because with -ErrorAction Stop the first WriteError
+        # would stop the other reports.
+        $problems = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
+        # Step 1: what do the shopping lists need? If something is missing, $canShop becomes
+        # $false: then there is no shopping list, and certainly no 'Niets te kopen'.
+        $canShop = $true
+        $stockByActivity = @{}
+        try {
+            # One check for all activities, so every list starts from the same stock.
+            foreach ($group in ($needs | Test-ScoutStock | Group-Object -Property Activity)) {
+                $stockByActivity[$group.Name] = $group.Group
+            }
+        }
+        catch {
+            $canShop = $false
+            $problems.Add((New-ScoutErrorRecord -ErrorId 'StockCheckFailed' -Category ReadError -TargetObject 'Stock' -Exception $_.Exception `
+                        -Message "The shopping lists were not written, because the stock could not be checked. Older shopping lists may be outdated. Details: $($_.Exception.Message)"))
+        }
+
+        # Not in RequiredModules: the rest of ScoutAutomation has to work without it.
+        $pdfVersion = '4.1.0'
+        try {
+            Import-Module -Name PSWriteOffice -RequiredVersion $pdfVersion -ErrorAction Stop
+        }
+        catch {
+            $canShop = $false
+            $problems.Add((New-ScoutErrorRecord -ErrorId 'PdfModuleMissing' -Category NotInstalled -TargetObject 'PSWriteOffice' -Exception $_.Exception `
+                        -Message "The shopping lists were not written, because PSWriteOffice $pdfVersion could not be loaded. Older shopping lists may be outdated. Install it with: Install-Module PSWriteOffice -RequiredVersion $pdfVersion -Scope CurrentUser. Details: $($_.Exception.Message)"))
+        }
+
+        # Step 2: build the content of every report in memory.
         $reports = [System.Collections.Generic.List[object]]::new()
         foreach ($group in ($needs | Group-Object -Property Activity)) {
             # Without an activity the name of the group is empty.
@@ -84,30 +137,47 @@
                     Activity = $activity
                     Report   = 'Checklist'
                     FileName = Get-ScoutReportFileName -Report 'checklist' -Activity $activity -Extension 'csv'
-                    Text     = ConvertTo-ScoutChecklist -Need $group.Group
+                    Content  = ConvertTo-ScoutChecklist -Need $group.Group
                 })
+            if ($canShop) {
+                $reports.Add([pscustomobject]@{
+                        Activity = $activity
+                        Report   = 'ShoppingList'
+                        FileName = Get-ScoutReportFileName -Report 'boodschappenlijst' -Activity $activity -Extension 'pdf'
+                        Content  = @(ConvertTo-ScoutShoppingList -StockCheck $stockByActivity[$activity])
+                    })
+            }
         }
 
-        # Step 2: write the files. Errors are kept until step 3, because with
-        # -ErrorAction Stop the first WriteError would stop the other reports.
-        $problems = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        # Step 3: write the files.
         foreach ($report in $reports) {
             $path = Join-Path -Path $reportFolder -ChildPath $report.FileName
             if (-not $PSCmdlet.ShouldProcess($path, 'Write report')) {
                 continue
             }
 
-            # .NET instead of Set-Content: a name with [ or ] is not seen as a wildcard, and
-            # the encoding is the same in PowerShell 5.1 and 7.
             try {
                 # Does nothing if the folder already exists.
                 $null = [System.IO.Directory]::CreateDirectory($reportFolder)
-                # UTF-8 with BOM, so Excel shows accents correctly.
-                [System.IO.File]::WriteAllText($path, $report.Text, [System.Text.UTF8Encoding]::new($true))
+                if ($report.Report -eq 'ShoppingList') {
+                    $activityText = $report.Activity
+                    if (-not $activityText) {
+                        $activityText = '(zonder activiteit)'
+                    }
+                    # The numbers are relative widths.
+                    $columns = [ordered]@{ 'Gekocht' = 1.2; 'Artikel' = 4.5; 'Nodig' = 1; 'In voorraad' = 1.6; 'Te kopen' = 1.2 }
+                    New-ScoutReportPdf -Path $path -Title "Boodschappenlijst - $activityText" -Footer $activityText -Column $columns -Row $report.Content
+                }
+                else {
+                    # .NET instead of Set-Content: a name with [ or ] is not seen as a wildcard,
+                    # and the encoding is the same in PowerShell 5.1 and 7.
+                    # UTF-8 with BOM, so Excel shows accents correctly.
+                    [System.IO.File]::WriteAllText($path, $report.Content, [System.Text.UTF8Encoding]::new($true))
+                }
             }
             catch {
                 $problems.Add((New-ScoutErrorRecord -ErrorId 'ReportWriteFailed' -Category WriteError -TargetObject $path -Exception $_.Exception `
-                            -Message "The report '$($report.FileName)' was not written. If it is open in Excel, close it and run again. Details: $($_.Exception.GetBaseException().Message)"))
+                            -Message "The report '$($report.FileName)' was not written. If it is open in another program, such as Excel or a PDF reader, close it and run again. Details: $($_.Exception.GetBaseException().Message)"))
                 continue
             }
 
@@ -119,7 +189,7 @@
             }
         }
 
-        # Step 3: everything that could be written is written, now report the errors.
+        # Step 4: everything that could be written is written, now report the errors.
         foreach ($problem in $problems) {
             $PSCmdlet.WriteError($problem)
         }
